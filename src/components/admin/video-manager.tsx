@@ -7,6 +7,7 @@ import { createBrowserClient } from "@/lib/supabase/client";
 
 type Folder = { id: string; name: string };
 type Video = { id: string; title: string; folder_id: string | null; visibility: string; created_at: string };
+type PickerOption = { value: string; label: string; description?: string };
 const MAX_VIDEO_SIZE = 50 * 1024 * 1024;
 const MAX_THUMBNAIL_SIZE = 5 * 1024 * 1024;
 const VIDEO_TYPES = ["video/mp4", "video/webm", "video/quicktime", "video/x-m4v"];
@@ -14,6 +15,14 @@ const IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"];
 
 function safeFileName(name: string) {
   return name.normalize("NFKD").replace(/[^\w.-]+/g, "-").replace(/^-+|-+$/g, "");
+}
+
+function getVideoContentType(file: File) {
+  if (VIDEO_TYPES.includes(file.type)) return file.type;
+  if (/\.webm$/i.test(file.name)) return "video/webm";
+  if (/\.mov$/i.test(file.name)) return "video/quicktime";
+  if (/\.m4v$/i.test(file.name)) return "video/x-m4v";
+  return "video/mp4";
 }
 
 function readDuration(file: File) {
@@ -31,6 +40,52 @@ function readDuration(file: File) {
     };
     media.src = source;
   });
+}
+
+function StyledDropdown({
+  label,
+  value,
+  options,
+  placeholder,
+  onChange,
+}: {
+  label: string;
+  value: string;
+  options: PickerOption[];
+  placeholder: string;
+  onChange: (value: string) => void;
+}) {
+  const pickerRef = useRef<HTMLDetailsElement>(null);
+  const selected = options.find((option) => option.value === value);
+
+  return (
+    <details className="styled-picker" ref={pickerRef}>
+      <summary className="styled-picker-trigger" aria-label={`${label}: ${selected?.label ?? placeholder}`}>
+        <span>{selected?.label ?? placeholder}</span>
+        <ChevronDown size={17} aria-hidden="true" />
+      </summary>
+      <div className="styled-picker-menu" role="group" aria-label={`${label} options`}>
+        {options.map((option) => (
+          <button
+            type="button"
+            className="styled-picker-option"
+            aria-pressed={value === option.value}
+            onClick={() => {
+              onChange(option.value);
+              if (pickerRef.current) pickerRef.current.open = false;
+            }}
+            key={option.value}
+          >
+            <span>
+              {option.label}
+              {option.description && <small>{option.description}</small>}
+            </span>
+            {value === option.value && <Check size={16} aria-hidden="true" />}
+          </button>
+        ))}
+      </div>
+    </details>
+  );
 }
 
 export function VideoManager() {
@@ -91,6 +146,7 @@ export function VideoManager() {
 
     setBusy(true);
     let uploadedVideoPath: string | null = null;
+    let uploadedVideoDeleteUrl: string | null = null;
     let uploadedThumbnailPath: string | null = null;
     try {
       const { data: userData, error: userError } = await supabase.auth.getUser();
@@ -101,11 +157,32 @@ export function VideoManager() {
       if (profileError) throw profileError;
       if (profile.role !== "admin") throw new Error("Only administrators can upload videos.");
 
-      uploadedVideoPath = `${userData.user.id}/${crypto.randomUUID()}-${safeFileName(videoFile.name)}`;
-      const { error: videoUploadError } = await supabase.storage
-        .from("videos")
-        .upload(uploadedVideoPath, videoFile, { contentType: videoFile.type || "video/mp4", upsert: false });
-      if (videoUploadError) throw videoUploadError;
+      const contentType = getVideoContentType(videoFile);
+      const uploadUrlResponse = await fetch("/api/videos/upload-url", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ fileName: videoFile.name, contentType, fileSize: videoFile.size }),
+      });
+      const uploadDetails = await uploadUrlResponse.json() as {
+        uploadUrl?: string;
+        deleteUrl?: string;
+        storagePath?: string;
+        error?: string;
+      };
+      if (!uploadUrlResponse.ok || !uploadDetails.uploadUrl || !uploadDetails.deleteUrl || !uploadDetails.storagePath) {
+        throw new Error(uploadDetails.error ?? "Could not prepare the Cloudflare R2 upload.");
+      }
+
+      uploadedVideoPath = uploadDetails.storagePath;
+      uploadedVideoDeleteUrl = uploadDetails.deleteUrl;
+      const videoUploadResponse = await fetch(uploadDetails.uploadUrl, {
+        method: "PUT",
+        headers: { "Content-Type": contentType },
+        body: videoFile,
+      });
+      if (!videoUploadResponse.ok) {
+        throw new Error(`Cloudflare R2 upload failed with status ${videoUploadResponse.status}. Check the bucket CORS settings.`);
+      }
 
       if (thumbnail) {
         uploadedThumbnailPath = `${userData.user.id}/${crypto.randomUUID()}-${safeFileName(thumbnail.name)}`;
@@ -144,9 +221,13 @@ export function VideoManager() {
     } catch (cause) {
       const primaryMessage = cause instanceof Error ? cause.message : "The video could not be uploaded.";
       const cleanupErrors: string[] = [];
-      if (uploadedVideoPath) {
-        const { error: cleanupError } = await supabase.storage.from("videos").remove([uploadedVideoPath]);
-        if (cleanupError) cleanupErrors.push(cleanupError.message);
+      if (uploadedVideoDeleteUrl) {
+        try {
+          const cleanupResponse = await fetch(uploadedVideoDeleteUrl, { method: "DELETE" });
+          if (!cleanupResponse.ok) cleanupErrors.push(`R2 video cleanup failed with status ${cleanupResponse.status}.`);
+        } catch {
+          cleanupErrors.push("R2 video cleanup could not reach Cloudflare.");
+        }
       }
       if (uploadedThumbnailPath) {
         const { error: cleanupError } = await supabase.storage.from("thumbnails").remove([uploadedThumbnailPath]);
@@ -176,29 +257,38 @@ export function VideoManager() {
         <div className="field"><label htmlFor="video-file">Video file (MP4, WebM, MOV, or M4V · max 50 MB)</label><input id="video-file" type="file" accept="video/mp4,video/webm,video/quicktime,video/x-m4v" required onChange={(event) => setVideoFile(event.target.files?.[0] ?? null)} /></div>
         <div className="field"><label htmlFor="video-thumbnail">Thumbnail (optional, max 5 MB)</label><input id="video-thumbnail" type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => setThumbnail(event.target.files?.[0] ?? null)} /></div>
         <div className="form-grid">
-          <div className="field"><label htmlFor="video-folder">Folder</label><select id="video-folder" value={folderId} onChange={(event) => setFolderId(event.target.value)} required><option value="" disabled>Select a folder</option>{folders.map((folder) => <option value={folder.id} key={folder.id}>{folder.name}</option>)}</select></div>
           <div className="field">
-            <label htmlFor="video-category">Category</label>
-            <details className="category-picker" ref={categoryPickerRef}>
-              <summary className="category-picker-trigger">
+            <label>Folder</label>
+            <StyledDropdown
+              label="Folder"
+              value={folderId}
+              placeholder="Select a folder"
+              options={folders.map((folder) => ({ value: folder.id, label: folder.name }))}
+              onChange={setFolderId}
+            />
+          </div>
+          <div className="field">
+            <label>Category</label>
+            <details className="styled-picker" ref={categoryPickerRef}>
+              <summary className="styled-picker-trigger" aria-label={`Category: ${creatingCategory ? "New category" : category || "Choose a category (optional)"}`}>
                 <span>{creatingCategory ? "New category" : category || "Choose a category (optional)"}</span>
                 <ChevronDown size={17} aria-hidden="true" />
               </summary>
-              <div className="category-picker-menu" aria-label="Video categories">
-                <button type="button" className="category-picker-option" aria-pressed={!category && !creatingCategory} onClick={() => chooseCategory("")}>
+              <div className="styled-picker-menu" role="group" aria-label="Video categories">
+                <button type="button" className="styled-picker-option" aria-pressed={!category && !creatingCategory} onClick={() => chooseCategory("")}>
                   <span>No category</span>
                   {!category && !creatingCategory && <Check size={16} aria-hidden="true" />}
                 </button>
                 {categoryOptions.map((option) => (
-                  <button type="button" className="category-picker-option" aria-pressed={category === option && !creatingCategory} onClick={() => chooseCategory(option)} key={option}>
+                  <button type="button" className="styled-picker-option" aria-pressed={category === option && !creatingCategory} onClick={() => chooseCategory(option)} key={option}>
                     <span>{option}</span>
                     {category === option && !creatingCategory && <Check size={16} aria-hidden="true" />}
                   </button>
                 ))}
-                <div className="category-picker-divider" />
+                <div className="styled-picker-divider" />
                 <button
                   type="button"
-                  className="category-picker-add"
+                  className="styled-picker-add"
                   onClick={() => {
                     setCreatingCategory(true);
                     setCategory("");
@@ -226,7 +316,19 @@ export function VideoManager() {
             <p className="field-hint">Choose a saved category or add one to reuse next time.</p>
           </div>
         </div>
-        <div className="field"><label htmlFor="video-visibility">Visibility</label><select id="video-visibility" value={visibility} onChange={(event) => setVisibility(event.target.value as "public" | "private")}><option value="public">Public</option><option value="private">Private (admins only)</option></select></div>
+        <div className="field">
+          <label>Visibility</label>
+          <StyledDropdown
+            label="Visibility"
+            value={visibility}
+            placeholder="Select visibility"
+            options={[
+              { value: "public", label: "Public", description: "Visible to everyone" },
+              { value: "private", label: "Private", description: "Admins only" },
+            ]}
+            onChange={(value) => setVisibility(value as "public" | "private")}
+          />
+        </div>
         <button className="auth-submit" disabled={busy}>{busy ? "Uploading video…" : "Upload video"}</button>
       </form>
 

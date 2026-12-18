@@ -47,7 +47,7 @@ export function FolderDetailView({ folderId }: { folderId: string }) {
   if (error) return <section className="page-shell"><p className="eyebrow">Folder</p><h1 className="page-title">Could not load folder</h1><div className="notice" role="alert">{error}</div><Link className="secondary-button" href="/">Back to folders</Link></section>;
   if (!folder) return <section className="page-shell"><p className="eyebrow">Folder</p><h1 className="page-title">Folder not found</h1><p className="page-lead">This folder may have been removed or is not available to your account.</p><Link className="secondary-button" href="/">Back to folders</Link></section>;
 
-  if (videos.length) return <FolderVideoFeed folderName={folder.name} folderDescription={folder.description} videos={videos} />;
+  if (videos.length) return <FolderVideoFeed folderId={folder.id} folderName={folder.name} folderDescription={folder.description} videos={videos} />;
   return (
     <section className="page-shell">
       <Link href="/" className="text-link">← All folders</Link>

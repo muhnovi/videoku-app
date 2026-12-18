@@ -1,0 +1,104 @@
+/* Card style + motion adapted from the reference video.
+   Every selector is prefixed with .video-feed-page so it wins over globals.css. */
+
+/* Stack peeking above the front card (as in the "Saved" stack) */
+.video-feed-page .story-slot::before { transform: translate(-50%, calc(-50% - 18px)) scale(.95) rotate(-2.5deg); }
+.video-feed-page .story-slot::after  { transform: translate(-50%, calc(-50% - 34px)) scale(.9) rotate(2deg); }
+.video-feed-page .story-slot.active::before { transform: translate(-50%, calc(-50% - 22px)) scale(.95) rotate(-3.5deg); }
+.video-feed-page .story-slot.active::after  { transform: translate(-50%, calc(-50% - 40px)) scale(.9) rotate(3deg); }
+
+/* Card hand-off: outgoing card recedes, incoming card rises with a slight spring */
+.video-feed-page .story-card { transition: transform .55s cubic-bezier(.2,.8,.2,1), opacity .4s ease; }
+.video-feed-page .story-slot:not(.active) .story-card { transform: translateY(10px) scale(.95); opacity: .75; }
+.video-feed-page .story-card.active { animation: story-card-rise .62s cubic-bezier(.34,1.4,.64,1) backwards; }
+@keyframes story-card-rise {
+  from { opacity: .6; transform: translateY(44px) scale(.94); }
+  to   { opacity: 1;  transform: none; }
+}
+
+/* Header and item counter */
+.video-feed-page .story-topbar { gap: 10px; justify-content: flex-start; }
+.video-feed-page .story-back { width: 36px; height: 36px; padding: 0; flex: 0 0 auto; justify-content: center; }
+.video-feed-page .story-count { height: 30px; margin-left: auto; flex: 0 0 auto; }
+
+/* Controls: thin progress line, white "Pause" pill, translucent round buttons, black info button */
+.video-feed-page .story-player-controls { display: grid; gap: 8px; left: 18px; right: 18px; bottom: 16px; min-height: 0; padding: 0; border: 0; border-radius: 0; background: none; backdrop-filter: none; -webkit-backdrop-filter: none; }
+.video-feed-page .story-timeline { display: flex; align-items: center; gap: 9px; }
+.video-feed-page .story-player-controls input[type="range"] { flex: 1; min-width: 0; height: 14px; margin: 0; -moz-appearance: none; appearance: none; -webkit-appearance: none; background: transparent; cursor: pointer; }
+.video-feed-page .story-player-controls input[type="range"]::-webkit-slider-runnable-track { height: 2px; border-radius: 2px; background: linear-gradient(90deg, #fff var(--progress, 0%), rgba(255,255,255,.3) var(--progress, 0%)); }
+.video-feed-page .story-player-controls input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; width: 9px; height: 9px; margin-top: -3.5px; border-radius: 50%; background: #fff; }
+.video-feed-page .story-player-controls input[type="range"]::-moz-range-track { height: 2px; border-radius: 2px; background: rgba(255,255,255,.3); }
+.video-feed-page .story-player-controls input[type="range"]::-moz-range-progress { height: 2px; background: #fff; }
+.video-feed-page .story-player-controls input[type="range"]::-moz-range-thumb { width: 9px; height: 9px; border: 0; border-radius: 50%; background: #fff; }
+.video-feed-page .story-actions { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.video-feed-page .story-player-controls .story-pill-main { display: inline-flex; align-items: center; gap: 7px; width: auto; height: 38px; padding: 0 16px 0 13px; border-radius: 999px; background: #fff; color: #171615; font: 600 13px var(--font-dm-sans), sans-serif; }
+.video-feed-page .story-player-controls .story-side-controls { position: static; display: flex; gap: 6px; }
+.video-feed-page .story-player-controls .story-side-controls button { width: 38px; height: 38px; border: 1px solid rgba(255,255,255,.18); border-radius: 999px; background: rgba(255,255,255,.2); color: #fff; }
+.video-feed-page .story-player-controls .story-side-controls button:last-child { border-color: #12110f; background: #12110f; }
+
+/* Details panel must clear the taller controls */
+.video-feed-page .story-details { bottom: 96px; }
+
+.video-feed-page .story-card.is-expanded {
+  position: fixed;
+  z-index: 120;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  height: 100svh;
+  max-width: none;
+  aspect-ratio: auto;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  animation: story-card-expand .48s cubic-bezier(.2,.8,.2,1) both;
+}
+
+.video-feed-page .story-card.is-expanded .story-details {
+  top: calc(62px + env(safe-area-inset-top));
+  left: 20px;
+  right: 20px;
+  bottom: calc(104px + env(safe-area-inset-bottom));
+  max-width: 560px;
+  margin-inline: auto;
+}
+
+@keyframes story-card-expand {
+  from { opacity: .8; transform: scale(.9); }
+  to { opacity: 1; transform: scale(1); }
+}
+
+body.video-expanded { overflow: hidden; }
+
+@media (max-width: 900px) {
+  .video-feed-page .story-player-controls { left: 12px; right: 12px; bottom: calc(12px + env(safe-area-inset-bottom)); }
+  .video-feed-page .story-details { bottom: calc(96px + env(safe-area-inset-bottom)); }
+  .video-feed-page .story-card.is-expanded .story-details { bottom: calc(96px + env(safe-area-inset-bottom)); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .video-feed-page .story-card, .video-feed-page .story-card.active { animation: none; transition: none; }
+  .video-feed-page .story-slot:not(.active) .story-card { transform: none; }
+}
+
+@media (max-width: 900px) {
+  .video-feed-page .story-scroll { overflow: hidden; scroll-snap-type: none; }
+  .video-feed-page .story-slot {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    min-height: 0;
+    padding: 12px 18px;
+    scroll-snap-align: none;
+    pointer-events: none;
+    transition: transform .42s cubic-bezier(.2,.8,.2,1), opacity .35s ease;
+  }
+  .video-feed-page .story-slot[data-stack-depth="1"][data-stack-direction="next"] { z-index: 3; transform: translateY(16px) scale(.96) rotate(2deg); opacity: .8; }
+  .video-feed-page .story-slot[data-stack-depth="1"][data-stack-direction="previous"] { z-index: 3; transform: translateY(-16px) scale(.96) rotate(-2deg); opacity: .8; }
+  .video-feed-page .story-slot[data-stack-depth="2"][data-stack-direction="next"] { z-index: 2; transform: translateY(28px) scale(.92) rotate(4deg); opacity: .55; }
+  .video-feed-page .story-slot[data-stack-depth="2"][data-stack-direction="previous"] { z-index: 2; transform: translateY(-28px) scale(.92) rotate(-4deg); opacity: .55; }
+  .video-feed-page .story-slot[data-stack-depth="3"] { z-index: 1; transform: translateY(38px) scale(.88) rotate(6deg); opacity: .35; }
+  .video-feed-page .story-slot.active { z-index: 4; transform: none; opacity: 1; pointer-events: auto; }
+  .video-feed-page .story-slot:not(.active) .story-card { transform: none; opacity: 1; }
+}
