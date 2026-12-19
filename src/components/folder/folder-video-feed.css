@@ -722,6 +722,8 @@
   pointer-events: none;
   background:
     linear-gradient(180deg, rgba(8, 8, 8, 0.6) 0%, transparent 24%, transparent 56%, rgba(8, 8, 8, 0.86) 100%);
+  opacity: 1;
+  transition: opacity 0.36s ease;
 }
 
 .video-feed-page .story-fullscreen-slide .story-topbar {
@@ -733,6 +735,9 @@
   max-width: 960px;
   margin-inline: auto;
   pointer-events: none;
+  opacity: 1;
+  transform: translateY(0);
+  transition: opacity 0.32s ease, transform 0.36s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .video-feed-page .story-fullscreen-slide .story-avatar {
@@ -819,6 +824,53 @@
   max-width: 960px;
   margin-inline: auto;
   color: #fff;
+  opacity: 1;
+  transform: translateY(0);
+  transition: opacity 0.32s ease, transform 0.38s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.video-feed-page .story-ambient-progress {
+  position: absolute;
+  z-index: 5;
+  left: 0;
+  right: 0;
+  bottom: env(safe-area-inset-bottom);
+  height: 2px;
+  background: rgba(255, 255, 255, 0.16);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.35s ease;
+}
+
+.video-feed-page .story-ambient-progress > span {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: rgba(255, 255, 255, 0.88);
+  transform-origin: left center;
+}
+
+.video-feed-page .story-fullscreen-slide[data-chrome-hidden="true"]:not(:has(:focus-visible)) .story-player-controls {
+  opacity: 0;
+  transform: translateY(14px);
+  pointer-events: none;
+}
+
+.video-feed-page .story-fullscreen-slide[data-chrome-hidden="true"]:not(:has(:focus-visible)) .story-topbar {
+  opacity: 0;
+  transform: translateY(-10px);
+}
+
+.video-feed-page .story-fullscreen-slide[data-chrome-hidden="true"]:not(:has(:focus-visible)) .story-collapse {
+  pointer-events: none;
+}
+
+.video-feed-page .story-fullscreen-slide[data-chrome-hidden="true"]:not(:has(:focus-visible)) .story-shade {
+  opacity: 0;
+}
+
+.video-feed-page .story-fullscreen-slide[data-chrome-hidden="true"]:not(:has(:focus-visible)) .story-ambient-progress {
+  opacity: 1;
 }
 
 .video-feed-page .story-fullscreen-slide .story-time-current {
@@ -999,7 +1051,11 @@ body.video-expanded {
   .video-feed-page .story-deck-stage,
   .video-feed-page .story-media-stage,
   .video-feed-page .story-hover-play,
-  .video-feed-page .story-fullscreen-overlay {
+  .video-feed-page .story-fullscreen-overlay,
+  .video-feed-page .story-shade,
+  .video-feed-page .story-fullscreen-slide .story-topbar,
+  .video-feed-page .story-fullscreen-slide .story-player-controls,
+  .video-feed-page .story-ambient-progress {
     animation: none;
     transition: none;
   }

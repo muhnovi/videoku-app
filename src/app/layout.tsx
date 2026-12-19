@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Suspense } from "react";
 import { Cormorant_Garamond, DM_Sans } from "next/font/google";
 import { Header } from "@/components/layout/header";
@@ -18,6 +18,25 @@ const cormorant = Cormorant_Garamond({
 export const metadata: Metadata = {
   title: "Videoku — Save, Study, Share",
   description: "A premium video library for lessons, creators, and private collections.",
+  applicationName: "Videoku",
+  appleWebApp: {
+    capable: true,
+    title: "Videoku",
+    statusBarStyle: "default",
+  },
+  other: {
+    "mobile-web-app-capable": "yes",
+  },
+  icons: {
+    apple: [{ url: "/apple-touch-icon.png", sizes: "180x180", type: "image/png" }],
+  },
+};
+
+export const viewport: Viewport = {
+  themeColor: "#f4f0e8",
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

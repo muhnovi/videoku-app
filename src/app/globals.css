@@ -183,7 +183,7 @@ button, input { font: inherit; }
 
 @media (max-width: 900px) {
   body { padding-bottom: calc(78px + env(safe-area-inset-bottom)); }
-  .site-header { height: 72px; grid-template-columns: 1fr auto; }
+  .site-header { height: calc(72px + env(safe-area-inset-top)); padding-top: env(safe-area-inset-top); grid-template-columns: 1fr auto; }
   .site-header > nav:not(.mobile-nav) { display: none; }
   .site-header > .mobile-nav { display: grid; }
   .video-feed-page { position: fixed; z-index: 90; inset: 0; display: block; width: 100%; max-width: none; min-height: 0; padding: 0; background: radial-gradient(ellipse at 50% 42%, #f9f6ef 0%, #efe9dd 70%, #e6dece 100%); }

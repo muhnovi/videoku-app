@@ -102,12 +102,15 @@ type WaveformControlsProps = {
   hasPrevious: boolean;
   hasNext: boolean;
   onSeek: (time: number) => void;
+  onScrubStart?: () => void;
+  onScrubEnd?: () => void;
   onTogglePlayback: () => void;
   onPrevious: () => void;
   onNext: () => void;
   onToggleMute: () => void;
   onExpand?: () => void;
   onToggleDetails: () => void;
+  onInteraction?: () => void;
 };
 
 function WaveformControls({
@@ -121,17 +124,24 @@ function WaveformControls({
   hasPrevious,
   hasNext,
   onSeek,
+  onScrubStart,
+  onScrubEnd,
   onTogglePlayback,
   onPrevious,
   onNext,
   onToggleMute,
   onExpand,
   onToggleDetails,
+  onInteraction,
 }: WaveformControlsProps) {
   const progress = totalTime ? Math.min(100, (currentTime / totalTime) * 100) : 0;
 
   return (
-    <div className="story-player-controls">
+    <div
+      className="story-player-controls"
+      onPointerDownCapture={onInteraction}
+      onFocusCapture={onInteraction}
+    >
       <div className="story-time-row">
         <span className="story-time-current">{formatTime(currentTime)}</span>
         <span className="story-time-total">{formatTime(totalTime)}</span>
@@ -165,7 +175,14 @@ function WaveformControls({
           step={0.1}
           value={Math.min(currentTime, totalTime || 1)}
           aria-label="Video progress"
-          onChange={(event) => onSeek(Number(event.target.value))}
+          onPointerDown={onScrubStart}
+          onPointerUp={onScrubEnd}
+          onPointerCancel={onScrubEnd}
+          onBlur={onScrubEnd}
+          onChange={(event) => {
+            onInteraction?.();
+            onSeek(Number(event.target.value));
+          }}
         />
       </div>
       <div className="story-actions">
@@ -585,6 +602,9 @@ function FullscreenVideoSlide({
   const pinchStart = useRef<number | null>(null);
   const pinchTriggered = useRef(false);
   const appliedInitialTime = useRef(false);
+  const lastPointerTypeRef = useRef<string>("touch");
+  const lastWakeMoveRef = useRef(0);
+  const suppressNextClickRef = useRef(false);
   const [src, setSrc] = useState(initialSrc ?? "");
   const [error, setError] = useState("");
   const [playing, setPlaying] = useState(false);
@@ -592,6 +612,17 @@ function FullscreenVideoSlide({
   const [currentTime, setCurrentTime] = useState(initialTime);
   const [duration, setDuration] = useState(0);
   const [detailsOpen, setDetailsOpen] = useState(false);
+  const [controlsVisible, setControlsVisible] = useState(true);
+  const [isScrubbing, setIsScrubbing] = useState(false);
+  const [interactionTick, setInteractionTick] = useState(0);
+
+  const autoHideEligible = active && playing && !detailsOpen && !isScrubbing && Boolean(src) && !error;
+  const chromeHidden = autoHideEligible && !controlsVisible;
+
+  const revealControls = useCallback(() => {
+    setControlsVisible(true);
+    setInteractionTick((tick) => tick + 1);
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -625,14 +656,25 @@ function FullscreenVideoSlide({
         element.pause();
         setPlaying(false);
         setDetailsOpen(false);
+        setIsScrubbing(false);
+        setControlsVisible(true);
       };
     }
     element.pause();
     return undefined;
   }, [active, src]);
 
+  useEffect(() => {
+    if (!autoHideEligible || !controlsVisible) return undefined;
+    const timer = window.setTimeout(() => {
+      setControlsVisible(false);
+    }, 2800);
+    return () => window.clearTimeout(timer);
+  }, [autoHideEligible, controlsVisible, interactionTick]);
+
   async function togglePlayback() {
     setError("");
+    revealControls();
     const element = videoRef.current;
     if (!element) return;
     if (element.paused) {
@@ -649,14 +691,38 @@ function FullscreenVideoSlide({
   }
 
   function onSurfaceClick(event: React.MouseEvent<HTMLElement>) {
+    if (suppressNextClickRef.current) {
+      suppressNextClickRef.current = false;
+      return;
+    }
     const target = event.target as HTMLElement;
     if (target.closest("button, a, input, .story-details, .story-player-controls, .story-topbar")) return;
-    if (target.closest("video, .story-poster, .story-shade")) {
-      void togglePlayback();
+    if (!target.closest("video, .story-poster, .story-shade")) return;
+
+    if (chromeHidden) {
+      revealControls();
+      return;
     }
+
+    if (lastPointerTypeRef.current === "touch" && playing) {
+      setControlsVisible(false);
+      return;
+    }
+
+    void togglePlayback();
+  }
+
+  function onPointerMove(event: React.PointerEvent<HTMLElement>) {
+    if (!active || event.pointerType !== "mouse") return;
+    if (event.movementX === 0 && event.movementY === 0) return;
+    const now = Date.now();
+    if (now - lastWakeMoveRef.current < 260) return;
+    lastWakeMoveRef.current = now;
+    revealControls();
   }
 
   function onPointerDown(event: React.PointerEvent<HTMLElement>) {
+    lastPointerTypeRef.current = event.pointerType;
     if ((event.target as HTMLElement).closest("button, a, input, .story-details")) return;
     pointerStart.current = { x: event.clientX, y: event.clientY };
   }
@@ -668,11 +734,14 @@ function FullscreenVideoSlide({
     const dx = event.clientX - start.x;
     const dy = event.clientY - start.y;
     if (Math.abs(dx) >= 60 && Math.abs(dx) > Math.abs(dy) * 1.4) {
+      suppressNextClickRef.current = true;
       setDetailsOpen(dx > 0);
+      revealControls();
     }
   }
 
   function onTouchStart(event: React.TouchEvent<HTMLElement>) {
+    lastPointerTypeRef.current = "touch";
     if (event.touches.length !== 2) return;
     pinchStart.current = touchDistance(event.touches);
     pinchTriggered.current = false;
@@ -695,6 +764,7 @@ function FullscreenVideoSlide({
   }
 
   const totalTime = duration || video.duration || 0;
+  const ambientProgress = totalTime ? Math.min(100, (currentTime / totalTime) * 100) : 0;
   const subtitle = video.category ?? "Video";
   const monogram = (video.category || video.title || "V").trim().charAt(0).toUpperCase();
 
@@ -703,7 +773,9 @@ function FullscreenVideoSlide({
       className="story-fullscreen-slide"
       data-story-index={index}
       data-tone={index % 4}
+      data-chrome-hidden={chromeHidden ? "true" : "false"}
       onClick={onSurfaceClick}
+      onPointerMove={onPointerMove}
       onPointerDown={onPointerDown}
       onPointerUp={onPointerEnd}
       onPointerCancel={onPointerEnd}
@@ -731,8 +803,14 @@ function FullscreenVideoSlide({
             }
           }}
           onTimeUpdate={() => setCurrentTime(videoRef.current?.currentTime ?? 0)}
-          onPlay={() => setPlaying(true)}
-          onPause={() => setPlaying(false)}
+          onPlay={() => {
+            setPlaying(true);
+            revealControls();
+          }}
+          onPause={() => {
+            setPlaying(false);
+            setControlsVisible(true);
+          }}
           onError={() => {
             if (active) setError("Video playback failed. Check the Storage bucket and video file.");
           }}
@@ -811,12 +889,31 @@ function FullscreenVideoSlide({
           setCurrentTime(time);
           if (videoRef.current) videoRef.current.currentTime = time;
         }}
+        onScrubStart={() => {
+          setIsScrubbing(true);
+          revealControls();
+        }}
+        onScrubEnd={() => {
+          setIsScrubbing(false);
+          revealControls();
+        }}
         onTogglePlayback={() => void togglePlayback()}
         onPrevious={onPrevious}
         onNext={onNext}
-        onToggleMute={() => setMuted((value) => !value)}
-        onToggleDetails={() => setDetailsOpen((value) => !value)}
+        onToggleMute={() => {
+          revealControls();
+          setMuted((value) => !value);
+        }}
+        onToggleDetails={() => {
+          revealControls();
+          setDetailsOpen((value) => !value);
+        }}
+        onInteraction={revealControls}
       />
+
+      <div className="story-ambient-progress" aria-hidden="true">
+        <span style={{ transform: `scaleX(${ambientProgress / 100})` }} />
+      </div>
     </article>
   );
 }
