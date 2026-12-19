@@ -15,6 +15,9 @@ export function createR2Client() {
     ].filter(Boolean);
     throw new Error(`Cloudflare R2 configuration is missing: ${missing.join(", ")}.`);
   }
+  if (!/^[a-f\d]{32}$/i.test(accountId)) {
+    throw new Error("R2_ACCOUNT_ID must be the 32-character Cloudflare Account ID, not an endpoint URL or bucket name.");
+  }
 
   const client = new S3Client({
     region: "auto",

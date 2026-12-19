@@ -1,4 +1,4 @@
-import { DeleteObjectCommand, PutObjectCommand } from "@aws-sdk/client-s3";
+import { PutObjectCommand } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { NextResponse } from "next/server";
 import { createR2Client } from "@/lib/r2/server";
@@ -66,13 +66,7 @@ export async function POST(request: Request) {
       new PutObjectCommand({ Bucket: bucket, Key: key, ContentType: contentType }),
       { expiresIn: 600 },
     );
-    const deleteUrl = await getSignedUrl(
-      client,
-      new DeleteObjectCommand({ Bucket: bucket, Key: key }),
-      { expiresIn: 600 },
-    );
-
-    return NextResponse.json({ uploadUrl, deleteUrl, storagePath: `r2:${key}` });
+    return NextResponse.json({ uploadUrl, storagePath: `r2:${key}` });
   } catch (cause) {
     const message = cause instanceof Error ? cause.message : "Could not prepare the R2 upload.";
     return NextResponse.json({ error: message }, { status: 500 });

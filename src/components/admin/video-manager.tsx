@@ -155,7 +155,6 @@ export function VideoManager() {
 
     setBusy(true);
     let uploadedVideoPath: string | null = null;
-    let uploadedVideoDeleteUrl: string | null = null;
     let uploadedThumbnailPath: string | null = null;
     try {
       const { data: userData, error: userError } = await supabase.auth.getUser();
@@ -174,23 +173,28 @@ export function VideoManager() {
       });
       const uploadDetails = await uploadUrlResponse.json() as {
         uploadUrl?: string;
-        deleteUrl?: string;
         storagePath?: string;
         error?: string;
       };
-      if (!uploadUrlResponse.ok || !uploadDetails.uploadUrl || !uploadDetails.deleteUrl || !uploadDetails.storagePath) {
+      if (!uploadUrlResponse.ok || !uploadDetails.uploadUrl || !uploadDetails.storagePath) {
         throw new Error(uploadDetails.error ?? "Could not prepare the Cloudflare R2 upload.");
       }
 
       uploadedVideoPath = uploadDetails.storagePath;
-      uploadedVideoDeleteUrl = uploadDetails.deleteUrl;
-      const videoUploadResponse = await fetch(uploadDetails.uploadUrl, {
-        method: "PUT",
-        headers: { "Content-Type": contentType },
-        body: videoFile,
-      });
+      let videoUploadResponse: Response;
+      try {
+        videoUploadResponse = await fetch(uploadDetails.uploadUrl, {
+          method: "PUT",
+          headers: { "Content-Type": contentType },
+          body: videoFile,
+        });
+      } catch {
+        throw new Error(
+          "The browser could not complete the upload to Cloudflare R2. This usually means the R2 bucket CORS policy does not allow PUT from this website origin with the Content-Type header. Check the browser console and the bucket CORS settings.",
+        );
+      }
       if (!videoUploadResponse.ok) {
-        throw new Error(`Cloudflare R2 upload failed with status ${videoUploadResponse.status}. Check the bucket CORS settings.`);
+        throw new Error(`Cloudflare R2 rejected the upload (HTTP ${videoUploadResponse.status}). Check the bucket CORS policy and R2 credentials in the server logs.`);
       }
 
       if (thumbnail) {
@@ -230,12 +234,19 @@ export function VideoManager() {
     } catch (cause) {
       const primaryMessage = cause instanceof Error ? cause.message : "The video could not be uploaded.";
       const cleanupErrors: string[] = [];
-      if (uploadedVideoDeleteUrl) {
+      if (uploadedVideoPath) {
         try {
-          const cleanupResponse = await fetch(uploadedVideoDeleteUrl, { method: "DELETE" });
-          if (!cleanupResponse.ok) cleanupErrors.push(`R2 video cleanup failed with status ${cleanupResponse.status}.`);
+          const cleanupResponse = await fetch("/api/videos/cleanup-upload", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ storagePath: uploadedVideoPath }),
+          });
+          const cleanupResult = await cleanupResponse.json() as { error?: string };
+          if (!cleanupResponse.ok) {
+            cleanupErrors.push(`R2 cleanup failed: ${cleanupResult.error ?? `HTTP ${cleanupResponse.status}`}.`);
+          }
         } catch {
-          cleanupErrors.push("R2 video cleanup could not reach Cloudflare.");
+          cleanupErrors.push("The server could not complete R2 cleanup. Check the Vercel function logs.");
         }
       }
       if (uploadedThumbnailPath) {
