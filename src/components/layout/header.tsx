@@ -56,12 +56,6 @@ export function Header() {
     };
   }, [supabase]);
 
-  const immersive = /^\/folder\/[^/]+/.test(pathname);
-  useEffect(() => {
-    document.body.classList.toggle("immersive-feed", immersive);
-    return () => document.body.classList.remove("immersive-feed");
-  }, [immersive]);
-
   const isLoggedIn = authRole !== null;
   const mobileItems = [
     { href: "/", label: "Home", icon: Home },
@@ -94,7 +88,7 @@ export function Header() {
   }
 
   return (
-    <header className={`site-header${immersive ? " is-immersive" : ""}`}>
+    <header className="site-header">
       <Link href="/" className="brand"><span>V</span>videoku</Link>
       <nav><Link href="/">Home</Link></nav>
       <div className="header-actions">

@@ -42,7 +42,6 @@ function VideoCard({ video, index, total, active, poster, onPrevious, onNext, ha
   const [duration, setDuration] = useState(0);
   const [detailsOpen, setDetailsOpen] = useState(false);
   const pointerStart = useRef<{ x: number; y: number } | null>(null);
-  const lastWheelNavigation = useRef(0);
 
   useEffect(() => {
     let cancelled = false;
@@ -134,29 +133,13 @@ function VideoCard({ video, index, total, active, poster, onPrevious, onNext, ha
     pointerStart.current = null;
     if (!start) return;
     const horizontalDistance = event.clientX - start.x;
-    const verticalDistance = event.clientY - start.y;
-    if (Math.abs(horizontalDistance) < 60 && Math.abs(verticalDistance) < 60) return;
-    if (Math.abs(horizontalDistance) > Math.abs(verticalDistance) * 1.25) {
-      setDetailsOpen(horizontalDistance > 0);
-    } else if (Math.abs(verticalDistance) > Math.abs(horizontalDistance) * 1.25) {
-      if (verticalDistance < 0 && hasNext) onNext();
-      else if (verticalDistance > 0 && hasPrevious) onPrevious();
-    }
+    if (Math.abs(horizontalDistance) >= 60) setDetailsOpen(horizontalDistance > 0);
   }
 
   function onCardClick(event: React.MouseEvent<HTMLElement>) {
     const target = event.target as HTMLElement;
     if (target.closest("button, a, input, .story-details")) return;
     if (target.closest("video, .story-poster, .story-shade")) onExpandedChange(true);
-  }
-
-  function onCardWheel(event: React.WheelEvent<HTMLElement>) {
-    if ((!expanded && !window.matchMedia("(max-width: 900px)").matches) || Math.abs(event.deltaY) < 30 || (event.target as HTMLElement).closest(".story-details")) return;
-    const now = Date.now();
-    if (now - lastWheelNavigation.current < 650) return;
-    lastWheelNavigation.current = now;
-    if (event.deltaY > 0 && hasNext) onNext();
-    else if (event.deltaY < 0 && hasPrevious) onPrevious();
   }
 
   const totalTime = duration || video.duration || 0;
@@ -169,7 +152,6 @@ function VideoCard({ video, index, total, active, poster, onPrevious, onNext, ha
       onClick={onCardClick}
       onPointerDown={onPointerDown}
       onPointerUp={onPointerEnd}
-      onWheel={onCardWheel}
       onPointerCancel={onPointerEnd}
     >
       {active && src && (
@@ -282,33 +264,21 @@ export function FolderVideoFeed({ folderId, folderName, folderDescription, video
     const scrollRoot = scrollRef.current;
     if (!scrollRoot) return;
     const cards = scrollRoot.querySelectorAll<HTMLElement>(".story-slot");
-    const mediaQuery = window.matchMedia("(max-width: 900px)");
-    let observer: IntersectionObserver | null = null;
-    function updateObserver() {
-      observer?.disconnect();
-      observer = null;
-      if (mediaQuery.matches) return;
-      observer = new IntersectionObserver((entries) => {
-        const visible = entries
-          .filter((entry) => entry.isIntersecting)
-          .sort((a, b) => b.intersectionRatio - a.intersectionRatio)[0];
-        if (visible) setActiveIndex(Number((visible.target as HTMLElement).dataset.storyIndex));
-      }, { root: scrollRoot, threshold: [0.55, 0.75] });
-      cards.forEach((card) => observer?.observe(card));
-    }
-    updateObserver();
-    mediaQuery.addEventListener("change", updateObserver);
+    const observer = new IntersectionObserver((entries) => {
+      const visible = entries
+        .filter((entry) => entry.isIntersecting)
+        .sort((a, b) => b.intersectionRatio - a.intersectionRatio)[0];
+      if (visible) setActiveIndex(Number((visible.target as HTMLElement).dataset.storyIndex));
+    }, { threshold: [0.35, 0.55, 0.75] });
+    cards.forEach((card) => observer.observe(card));
     return () => {
-      observer?.disconnect();
-      mediaQuery.removeEventListener("change", updateObserver);
+      observer.disconnect();
     };
   }, [pathname, videos.length]);
 
   function navigateTo(index: number) {
     setActiveIndex(index);
-    if (!window.matchMedia("(max-width: 900px)").matches) {
-      cardRefs.current[index]?.scrollIntoView({ behavior: "smooth", block: "start" });
-    }
+    cardRefs.current[index]?.scrollIntoView({ behavior: "smooth", block: "start" });
   }
 
   return (
@@ -317,7 +287,7 @@ export function FolderVideoFeed({ folderId, folderName, folderDescription, video
         <Link href="/" className="feed-back-link"><ArrowLeft size={17} /> All folders</Link>
         <p className="eyebrow">Now watching</p>
         <h1>{folderName}</h1>
-        <p className="page-lead">{folderDescription || "A vertical collection, one video at a time. Scroll or swipe to continue."}</p>
+        <p className="page-lead">{folderDescription || "A collection of videos. Scroll down to watch the next one."}</p>
         <div className="feed-progress"><span>{String(activeIndex + 1).padStart(2, "0")}</span><i /><span>{String(videos.length).padStart(2, "0")}</span></div>
       </aside>
       <div className="story-scroll" ref={scrollRef} aria-label={`${folderName} videos`}>
@@ -334,8 +304,6 @@ export function FolderVideoFeed({ folderId, folderName, folderDescription, video
               key={video.id}
               ref={(element) => { cardRefs.current[index] = element; }}
               data-story-index={index}
-              data-stack-depth={Math.min(Math.abs(index - activeIndex), 3)}
-              data-stack-direction={index < activeIndex ? "previous" : "next"}
             >
               <VideoCard
                 key={`${video.id}-${feedIsCurrent}`}
