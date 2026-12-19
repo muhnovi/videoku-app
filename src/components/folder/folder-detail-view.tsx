@@ -6,6 +6,33 @@ import { createBrowserClient } from "@/lib/supabase/client";
 import { FolderVideoFeed, type FolderVideo } from "@/components/folder/folder-video-feed";
 
 type Folder = { id: string; name: string; description: string | null; thumbnail_path: string | null };
+type FolderVideoRow = FolderVideo & { created_at: string | null };
+
+function extractPartNumber(title: string): number | null {
+  const explicitMatch = title.match(/\b(?:bagian|part|episode|eps|ep|bab|sesi|chapter|ch)\s*[-:.#]?\s*(\d+)\b/i);
+  if (explicitMatch) return Number(explicitMatch[1]);
+  const hashMatch = title.match(/(?:^|\s)#(\d+)\b/);
+  if (hashMatch) return Number(hashMatch[1]);
+  const leadingMatch = title.match(/^\s*(\d{1,3})\s*[.):\-–—]\s+/);
+  if (leadingMatch) return Number(leadingMatch[1]);
+  return null;
+}
+
+function sortFolderVideos(videos: FolderVideoRow[]): FolderVideo[] {
+  return [...videos].sort((a, b) => {
+    const partA = extractPartNumber(a.title);
+    const partB = extractPartNumber(b.title);
+    if (partA !== null && partB !== null && partA !== partB) {
+      return partA - partB;
+    }
+    if (partA !== null && partB === null) return -1;
+    if (partA === null && partB !== null) return 1;
+    const timeA = a.created_at ? Date.parse(a.created_at) : 0;
+    const timeB = b.created_at ? Date.parse(b.created_at) : 0;
+    if (timeA !== timeB) return timeA - timeB;
+    return a.id.localeCompare(b.id);
+  });
+}
 
 export function FolderDetailView({ folderId }: { folderId: string }) {
   const supabase = useMemo(() => createBrowserClient(), []);
@@ -26,7 +53,7 @@ export function FolderDetailView({ folderId }: { folderId: string }) {
 
       const [folderResult, videosResult] = await Promise.all([
         supabase.from("folders").select("id,name,description,thumbnail_path").eq("id", folderId).maybeSingle(),
-        supabase.from("videos").select("id,title,description,storage_path,thumbnail_path,duration,category").eq("folder_id", folderId).order("created_at", { ascending: false }).limit(50),
+        supabase.from("videos").select("id,title,description,storage_path,thumbnail_path,duration,category,created_at").eq("folder_id", folderId).order("created_at", { ascending: true }).order("id", { ascending: true }).limit(50),
       ]);
 
       if (cancelled) return;
@@ -34,7 +61,7 @@ export function FolderDetailView({ folderId }: { folderId: string }) {
         setError(folderResult.error?.message ?? videosResult.error?.message ?? "The folder could not be loaded.");
       } else {
         setFolder(folderResult.data as Folder | null);
-        setVideos((videosResult.data ?? []) as FolderVideo[]);
+        setVideos(sortFolderVideos((videosResult.data ?? []) as FolderVideoRow[]));
       }
       setLoading(false);
     }
