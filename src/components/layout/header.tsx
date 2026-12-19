@@ -84,7 +84,13 @@ export function Header() {
   async function signOut() {
     if (!supabase) return;
     const { error } = await supabase.auth.signOut();
-    if (error) window.alert(`Could not sign out: ${error.message}`);
+    if (error) {
+      window.alert(`Could not sign out: ${error.message}`);
+      return;
+    }
+    if (pathname.startsWith("/admin")) {
+      window.location.replace("/admin/login");
+    }
   }
 
   return (

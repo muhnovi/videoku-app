@@ -52,8 +52,8 @@ export function FolderDetailView({ folderId }: { folderId: string }) {
       }
 
       const [folderResult, videosResult] = await Promise.all([
-        supabase.from("folders").select("id,name,description,thumbnail_path").eq("id", folderId).maybeSingle(),
-        supabase.from("videos").select("id,title,description,storage_path,thumbnail_path,duration,category,created_at").eq("folder_id", folderId).order("created_at", { ascending: true }).order("id", { ascending: true }).limit(50),
+        supabase.from("public_folders").select("id,name,description,thumbnail_path").eq("id", folderId).maybeSingle(),
+        supabase.from("public_videos").select("id,title,description,thumbnail_path,duration,category,created_at").eq("folder_id", folderId).order("created_at", { ascending: true }).order("id", { ascending: true }).limit(50),
       ]);
 
       if (cancelled) return;

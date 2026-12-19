@@ -23,17 +23,21 @@ export type FolderVideo = {
   id: string;
   title: string;
   description: string | null;
-  storage_path: string;
   thumbnail_path: string | null;
   duration: number | null;
   category: string | null;
 };
 
-const FLOWER8_CLIP =
-  "M 0.9930 0.5000 C 0.9930 0.5289, 0.9575 0.5615, 0.9364 0.5868 C 0.9154 0.6121, 0.8779 0.6252, 0.8668 0.6519 C 0.8557 0.6787, 0.8730 0.7144, 0.8700 0.7472 C 0.8670 0.7800, 0.8691 0.8281, 0.8486 0.8486 C 0.8281 0.8691, 0.7800 0.8670, 0.7472 0.8700 C 0.7144 0.8730, 0.6787 0.8557, 0.6519 0.8668 C 0.6252 0.8779, 0.6121 0.9154, 0.5868 0.9364 C 0.5615 0.9575, 0.5289 0.9930, 0.5000 0.9930 C 0.4711 0.9930, 0.4385 0.9575, 0.4132 0.9364 C 0.3879 0.9154, 0.3748 0.8779, 0.3481 0.8668 C 0.3213 0.8557, 0.2856 0.8730, 0.2528 0.8700 C 0.2200 0.8670, 0.1719 0.8691, 0.1514 0.8486 C 0.1309 0.8281, 0.1330 0.7800, 0.1300 0.7472 C 0.1270 0.7144, 0.1443 0.6787, 0.1332 0.6519 C 0.1221 0.6252, 0.0846 0.6121, 0.0636 0.5868 C 0.0425 0.5615, 0.0070 0.5289, 0.0070 0.5000 C 0.0070 0.4711, 0.0425 0.4385, 0.0636 0.4132 C 0.0846 0.3879, 0.1221 0.3748, 0.1332 0.3481 C 0.1443 0.3213, 0.1270 0.2856, 0.1300 0.2528 C 0.1330 0.2200, 0.1309 0.1719, 0.1514 0.1514 C 0.1719 0.1309, 0.2200 0.1330, 0.2528 0.1300 C 0.2856 0.1270, 0.3213 0.1443, 0.3481 0.1332 C 0.3748 0.1221, 0.3879 0.0846, 0.4132 0.0636 C 0.4385 0.0425, 0.4711 0.0070, 0.5000 0.0070 C 0.5289 0.0070, 0.5615 0.0425, 0.5868 0.0636 C 0.6121 0.0846, 0.6252 0.1221, 0.6519 0.1332 C 0.6787 0.1443, 0.7144 0.1270, 0.7472 0.1300 C 0.7800 0.1330, 0.8281 0.1309, 0.8486 0.1514 C 0.8691 0.1719, 0.8670 0.2200, 0.8700 0.2528 C 0.8730 0.2856, 0.8557 0.3213, 0.8668 0.3481 C 0.8779 0.3748, 0.9154 0.3879, 0.9364 0.4132 C 0.9575 0.4385, 0.9930 0.4711, 0.9930 0.5000 Z";
+const DEFAULT_VERTICAL_RATIO = "9 / 16";
 
-const CLOVER4_CLIP =
-  "M 0.8430 0.5000 C 0.8430 0.5237, 0.8504 0.5446, 0.8571 0.5710 C 0.8638 0.5975, 0.8784 0.6275, 0.8834 0.6588 C 0.8885 0.6901, 0.8939 0.7279, 0.8874 0.7588 C 0.8809 0.7898, 0.8658 0.8229, 0.8444 0.8444 C 0.8229 0.8658, 0.7898 0.8809, 0.7588 0.8874 C 0.7279 0.8939, 0.6901 0.8885, 0.6588 0.8834 C 0.6275 0.8784, 0.5975 0.8638, 0.5710 0.8571 C 0.5446 0.8504, 0.5237 0.8430, 0.5000 0.8430 C 0.4763 0.8430, 0.4554 0.8504, 0.4290 0.8571 C 0.4025 0.8638, 0.3725 0.8784, 0.3412 0.8834 C 0.3099 0.8885, 0.2721 0.8939, 0.2412 0.8874 C 0.2102 0.8809, 0.1771 0.8658, 0.1556 0.8444 C 0.1342 0.8229, 0.1191 0.7898, 0.1126 0.7588 C 0.1061 0.7279, 0.1115 0.6901, 0.1166 0.6588 C 0.1216 0.6275, 0.1362 0.5975, 0.1429 0.5710 C 0.1496 0.5446, 0.1570 0.5237, 0.1570 0.5000 C 0.1570 0.4763, 0.1496 0.4554, 0.1429 0.4290 C 0.1362 0.4025, 0.1216 0.3725, 0.1166 0.3412 C 0.1115 0.3099, 0.1061 0.2721, 0.1126 0.2412 C 0.1191 0.2102, 0.1342 0.1771, 0.1556 0.1556 C 0.1771 0.1342, 0.2102 0.1191, 0.2412 0.1126 C 0.2721 0.1061, 0.3099 0.1115, 0.3412 0.1166 C 0.3725 0.1216, 0.4025 0.1362, 0.4290 0.1429 C 0.4554 0.1496, 0.4763 0.1570, 0.5000 0.1570 C 0.5237 0.1570, 0.5446 0.1496, 0.5710 0.1429 C 0.5975 0.1362, 0.6275 0.1216, 0.6588 0.1166 C 0.6901 0.1115, 0.7279 0.1061, 0.7588 0.1126 C 0.7898 0.1191, 0.8229 0.1342, 0.8444 0.1556 C 0.8658 0.1771, 0.8809 0.2102, 0.8874 0.2412 C 0.8939 0.2721, 0.8885 0.3099, 0.8834 0.3412 C 0.8784 0.3725, 0.8638 0.4025, 0.8571 0.4290 C 0.8504 0.4554, 0.8430 0.4763, 0.8430 0.5000 Z";
+function toAspectRatioString(width: number, height: number): string | null {
+  if (!Number.isFinite(width) || !Number.isFinite(height) || width <= 0 || height <= 0) {
+    return null;
+  }
+  const ratio = width / height;
+  if (ratio < 0.3 || ratio > 3.5) return null;
+  return `${width} / ${height}`;
+}
 
 function touchDistance(touches: React.TouchList) {
   const dx = touches[0].clientX - touches[1].clientX;
@@ -62,33 +66,17 @@ function formatTime(value: number) {
   return `${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}`;
 }
 
-async function fetchPlaybackUrl(
-  storagePath: string,
-  supabase: ReturnType<typeof createBrowserClient>,
-) {
-  if (storagePath.startsWith("r2:")) {
-    const response = await fetch("/api/videos/playback-url", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ storagePath }),
-    });
-    const result = await response.json() as { url?: string; error?: string };
-    if (!response.ok || !result.url) {
-      throw new Error(result.error ?? "Could not create a Cloudflare R2 playback URL.");
-    }
-    return result.url;
+async function fetchPlaybackUrl(videoId: string): Promise<string> {
+  const response = await fetch("/api/videos/playback-url", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ videoId }),
+  });
+  const result = await response.json() as { url?: string; error?: string };
+  if (!response.ok || !result.url) {
+    throw new Error(result.error ?? "Could not create a video playback URL.");
   }
-
-  if (!supabase) {
-    throw new Error("Supabase is not configured.");
-  }
-  const { data, error } = await supabase.storage
-    .from("videos")
-    .createSignedUrl(storagePath, 3600);
-  if (error || !data?.signedUrl) {
-    throw new Error(error?.message ?? "The video could not be loaded.");
-  }
-  return data.signedUrl;
+  return result.url;
 }
 
 type WaveformControlsProps = {
@@ -243,7 +231,7 @@ type DeckCardProps = {
   active: boolean;
   poster?: string;
   initialSrc?: string;
-  onCacheUrl: (storagePath: string, url: string) => void;
+  onCacheUrl: (videoId: string, url: string) => void;
   onBringToFront: () => void;
   onExpand: (resumeTime: number) => void;
   onPrevious: () => void;
@@ -268,7 +256,6 @@ function DeckVideoCard({
   hasPrevious,
   hasNext,
 }: DeckCardProps) {
-  const supabase = useMemo(() => createBrowserClient(), []);
   const videoRef = useRef<HTMLVideoElement>(null);
   const pointerStart = useRef<{ x: number; y: number } | null>(null);
   const pinchStart = useRef<number | null>(null);
@@ -281,6 +268,7 @@ function DeckVideoCard({
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
   const [detailsOpen, setDetailsOpen] = useState(false);
+  const [mediaRatio, setMediaRatio] = useState<string>(DEFAULT_VERTICAL_RATIO);
 
   const isFront = stackOffset === 0;
   const isPeeking = stackOffset >= 1 && stackOffset <= 3;
@@ -290,15 +278,14 @@ function DeckVideoCard({
 
   useEffect(() => {
     let cancelled = false;
-    const usesR2 = video.storage_path.startsWith("r2:");
-    if (!shouldLoadSource || src || (!usesR2 && !supabase)) return;
+    if (!shouldLoadSource || src) return;
 
     async function load() {
       setLoadingSource(true);
       try {
-        const url = await fetchPlaybackUrl(video.storage_path, supabase);
+        const url = await fetchPlaybackUrl(video.id);
         if (!cancelled) {
-          onCacheUrl(video.storage_path, url);
+          onCacheUrl(video.id, url);
           setSrc(url);
         }
       } catch (cause) {
@@ -312,7 +299,7 @@ function DeckVideoCard({
 
     void load();
     return () => { cancelled = true; };
-  }, [onCacheUrl, shouldLoadSource, src, supabase, video.storage_path]);
+  }, [onCacheUrl, shouldLoadSource, src, video.id]);
 
   useEffect(() => {
     const element = videoRef.current;
@@ -438,7 +425,6 @@ function DeckVideoCard({
       className={`story-card${active ? " active" : ""}${isFront ? " is-front" : ""}${isPeeking ? " is-peeking" : ""}`}
       data-story-index={index}
       data-depth={stackDepthAttr}
-      data-shape={index % 3}
       style={{ zIndex }}
       aria-hidden={!isFront && !isPeeking}
       onPointerDown={onPointerDown}
@@ -477,7 +463,10 @@ function DeckVideoCard({
 
       {isFront && (
         <>
-          <div className="story-media-stage" data-tone={index % 4}>
+          <div
+            className="story-media-stage"
+            style={{ "--media-ratio": mediaRatio } as React.CSSProperties}
+          >
             {src && (
               <video
                 ref={videoRef}
@@ -492,8 +481,12 @@ function DeckVideoCard({
                   const element = videoRef.current;
                   const mediaDuration = element?.duration ?? 0;
                   setDuration(mediaDuration);
-                  if (!poster && !requestedPlay && element?.paused && mediaDuration > 0) {
-                    element.currentTime = Math.min(0.6, mediaDuration * 0.1);
+                  if (element) {
+                    const detected = toAspectRatioString(element.videoWidth, element.videoHeight);
+                    if (detected) setMediaRatio(detected);
+                    if (!poster && !requestedPlay && element.paused && mediaDuration > 0) {
+                      element.currentTime = Math.min(0.6, mediaDuration * 0.1);
+                    }
                   }
                 }}
                 onTimeUpdate={() => setCurrentTime(videoRef.current?.currentTime ?? 0)}
@@ -506,7 +499,20 @@ function DeckVideoCard({
                 }}
               />
             )}
-            {(!src || !playing) && poster && <img className="story-poster" src={poster} alt="" />}
+            {(!src || !playing) && poster && (
+              <img
+                className="story-poster"
+                src={poster}
+                alt=""
+                onLoad={(event) => {
+                  const detected = toAspectRatioString(
+                    event.currentTarget.naturalWidth,
+                    event.currentTarget.naturalHeight,
+                  );
+                  if (detected) setMediaRatio(detected);
+                }}
+              />
+            )}
             {!src && !poster && !loadingSource && (
               <span className="story-media-fallback" aria-hidden="true">{monogram}</span>
             )}
@@ -576,7 +582,7 @@ type FullscreenSlideProps = {
   initialTime?: number;
   hasPrevious: boolean;
   hasNext: boolean;
-  onCacheUrl: (storagePath: string, url: string) => void;
+  onCacheUrl: (videoId: string, url: string) => void;
   onCollapse: () => void;
   onPrevious: () => void;
   onNext: () => void;
@@ -596,7 +602,6 @@ function FullscreenVideoSlide({
   onPrevious,
   onNext,
 }: FullscreenSlideProps) {
-  const supabase = useMemo(() => createBrowserClient(), []);
   const videoRef = useRef<HTMLVideoElement>(null);
   const pointerStart = useRef<{ x: number; y: number } | null>(null);
   const pinchStart = useRef<number | null>(null);
@@ -615,6 +620,7 @@ function FullscreenVideoSlide({
   const [controlsVisible, setControlsVisible] = useState(true);
   const [isScrubbing, setIsScrubbing] = useState(false);
   const [interactionTick, setInteractionTick] = useState(0);
+  const [mediaRatio, setMediaRatio] = useState<string>(DEFAULT_VERTICAL_RATIO);
 
   const autoHideEligible = active && playing && !detailsOpen && !isScrubbing && Boolean(src) && !error;
   const chromeHidden = autoHideEligible && !controlsVisible;
@@ -626,14 +632,13 @@ function FullscreenVideoSlide({
 
   useEffect(() => {
     let cancelled = false;
-    const usesR2 = video.storage_path.startsWith("r2:");
-    if (!active || src || (!usesR2 && !supabase)) return;
+    if (!active || src) return;
 
     async function load() {
       try {
-        const url = await fetchPlaybackUrl(video.storage_path, supabase);
+        const url = await fetchPlaybackUrl(video.id);
         if (!cancelled) {
-          onCacheUrl(video.storage_path, url);
+          onCacheUrl(video.id, url);
           setSrc(url);
         }
       } catch (cause) {
@@ -645,7 +650,7 @@ function FullscreenVideoSlide({
 
     void load();
     return () => { cancelled = true; };
-  }, [active, onCacheUrl, src, supabase, video.storage_path]);
+  }, [active, onCacheUrl, src, video.id]);
 
   useEffect(() => {
     const element = videoRef.current;
@@ -697,7 +702,7 @@ function FullscreenVideoSlide({
     }
     const target = event.target as HTMLElement;
     if (target.closest("button, a, input, .story-details, .story-player-controls, .story-topbar")) return;
-    if (!target.closest("video, .story-poster, .story-shade")) return;
+    if (!target.closest("video, .story-poster, .story-shade, .story-fullscreen-media")) return;
 
     if (chromeHidden) {
       revealControls();
@@ -772,8 +777,8 @@ function FullscreenVideoSlide({
     <article
       className="story-fullscreen-slide"
       data-story-index={index}
-      data-tone={index % 4}
       data-chrome-hidden={chromeHidden ? "true" : "false"}
+      style={{ "--media-ratio": mediaRatio } as React.CSSProperties}
       onClick={onSurfaceClick}
       onPointerMove={onPointerMove}
       onPointerDown={onPointerDown}
@@ -783,42 +788,59 @@ function FullscreenVideoSlide({
       onTouchMove={onTouchMove}
       onTouchEnd={onTouchEnd}
     >
-      {src && (
-        <video
-          ref={videoRef}
-          className="story-video"
-          src={src}
-          poster={poster}
-          muted={muted}
-          playsInline
-          preload={active ? "auto" : "metadata"}
-          loop
-          onLoadedMetadata={() => {
-            const element = videoRef.current;
-            const mediaDuration = element?.duration ?? 0;
-            setDuration(mediaDuration);
-            if (element && !appliedInitialTime.current && initialTime > 0 && initialTime < mediaDuration) {
-              appliedInitialTime.current = true;
-              element.currentTime = initialTime;
-            }
-          }}
-          onTimeUpdate={() => setCurrentTime(videoRef.current?.currentTime ?? 0)}
-          onPlay={() => {
-            setPlaying(true);
-            revealControls();
-          }}
-          onPause={() => {
-            setPlaying(false);
-            setControlsVisible(true);
-          }}
-          onError={() => {
-            if (active) setError("Video playback failed. Check the Storage bucket and video file.");
-          }}
-        />
-      )}
-      {(!src || (!playing && currentTime <= 0.1)) && poster && (
-        <img className="story-poster" src={poster} alt="" />
-      )}
+      <div className="story-fullscreen-media">
+        {src && (
+          <video
+            ref={videoRef}
+            className="story-video"
+            src={src}
+            poster={poster}
+            muted={muted}
+            playsInline
+            preload={active ? "auto" : "metadata"}
+            loop
+            onLoadedMetadata={() => {
+              const element = videoRef.current;
+              const mediaDuration = element?.duration ?? 0;
+              setDuration(mediaDuration);
+              if (element) {
+                const detected = toAspectRatioString(element.videoWidth, element.videoHeight);
+                if (detected) setMediaRatio(detected);
+                if (!appliedInitialTime.current && initialTime > 0 && initialTime < mediaDuration) {
+                  appliedInitialTime.current = true;
+                  element.currentTime = initialTime;
+                }
+              }
+            }}
+            onTimeUpdate={() => setCurrentTime(videoRef.current?.currentTime ?? 0)}
+            onPlay={() => {
+              setPlaying(true);
+              revealControls();
+            }}
+            onPause={() => {
+              setPlaying(false);
+              setControlsVisible(true);
+            }}
+            onError={() => {
+              if (active) setError("Video playback failed. Check the Storage bucket and video file.");
+            }}
+          />
+        )}
+        {(!src || (!playing && currentTime <= 0.1)) && poster && (
+          <img
+            className="story-poster"
+            src={poster}
+            alt=""
+            onLoad={(event) => {
+              const detected = toAspectRatioString(
+                event.currentTarget.naturalWidth,
+                event.currentTarget.naturalHeight,
+              );
+              if (detected) setMediaRatio(detected);
+            }}
+          />
+        )}
+      </div>
       <div className="story-shade" aria-hidden="true" />
 
       <div className="story-topbar">
@@ -924,8 +946,8 @@ type FullscreenFeedProps = {
   initialIndex: number;
   initialTime: number;
   activeIndex: number;
-  getCachedUrl: (storagePath: string) => string | undefined;
-  onCacheUrl: (storagePath: string, url: string) => void;
+  getCachedUrl: (videoId: string) => string | undefined;
+  onCacheUrl: (videoId: string, url: string) => void;
   onActiveIndexChange: (index: number) => void;
   onCollapse: () => void;
 };
@@ -1023,7 +1045,7 @@ function FullscreenVideoFeed({
               index={index}
               active={activeIndex === index}
               poster={poster}
-              initialSrc={getCachedUrl(video.storage_path)}
+              initialSrc={getCachedUrl(video.id)}
               initialTime={index === initialIndex ? initialTime : 0}
               hasPrevious={index > 0}
               hasNext={index < videos.length - 1}
@@ -1060,9 +1082,9 @@ export function FolderVideoFeed({
   const clampedActiveIndex = Math.min(Math.max(activeIndex, 0), Math.max(videos.length - 1, 0));
   const peekCount = Math.min(3, Math.max(0, videos.length - 1 - clampedActiveIndex));
 
-  const getCachedUrl = useCallback((storagePath: string) => urlCache[storagePath], [urlCache]);
-  const cacheUrl = useCallback((storagePath: string, url: string) => {
-    setUrlCache((current) => (current[storagePath] === url ? current : { ...current, [storagePath]: url }));
+  const getCachedUrl = useCallback((videoId: string) => urlCache[videoId], [urlCache]);
+  const cacheUrl = useCallback((videoId: string, url: string) => {
+    setUrlCache((current) => (current[videoId] === url ? current : { ...current, [videoId]: url }));
   }, []);
 
   const navigateTo = useCallback((index: number) => {
@@ -1089,17 +1111,6 @@ export function FolderVideoFeed({
 
   return (
     <section className="video-feed-page">
-      <svg width="0" height="0" className="story-clip-defs" aria-hidden="true">
-        <defs>
-          <clipPath id="videoku-clip-flower" clipPathUnits="objectBoundingBox">
-            <path d={FLOWER8_CLIP} />
-          </clipPath>
-          <clipPath id="videoku-clip-clover" clipPathUnits="objectBoundingBox">
-            <path d={CLOVER4_CLIP} />
-          </clipPath>
-        </defs>
-      </svg>
-
       <aside className="feed-info-panel">
         <Link href="/" className="feed-back-link"><ArrowLeft size={16} /> All folders</Link>
         <div className="feed-header-row">
@@ -1145,7 +1156,7 @@ export function FolderVideoFeed({
                 stackOffset={stackOffset}
                 active={active}
                 poster={poster}
-                initialSrc={getCachedUrl(video.storage_path)}
+                initialSrc={getCachedUrl(video.id)}
                 onCacheUrl={cacheUrl}
                 hasPrevious={index > 0}
                 hasNext={index < videos.length - 1}
