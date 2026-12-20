@@ -2,8 +2,14 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
-import { EyeOff, Globe, Lock } from "lucide-react";
+import { CheckCircle2, Clock, EyeOff, Globe, Lock } from "lucide-react";
 import { createBrowserClient } from "@/lib/supabase/client";
+import {
+  getCompletionStatusLabel,
+  isMissingCompletionStatusColumn,
+  normalizeCompletionStatus,
+  type FolderCompletionStatus,
+} from "@/lib/folder-status";
 import { SlidePager } from "@/components/ui/slide-pager";
 
 type AdminFolder = {
@@ -12,6 +18,7 @@ type AdminFolder = {
   description: string | null;
   thumbnail_path: string | null;
   is_published: boolean;
+  completion_status: FolderCompletionStatus;
   created_at: string;
 };
 
@@ -26,6 +33,7 @@ type FolderStats = {
 };
 
 type FolderFilter = "all" | "published" | "draft";
+type CompletionFilter = "all" | FolderCompletionStatus;
 
 const FOLDERS_PER_SLIDE = 5;
 
@@ -34,6 +42,7 @@ export function AdminFolderLibrary() {
   const [folders, setFolders] = useState<AdminFolder[]>([]);
   const [statsByFolder, setStatsByFolder] = useState<Record<string, FolderStats>>({});
   const [filter, setFilter] = useState<FolderFilter>("all");
+  const [completionFilter, setCompletionFilter] = useState<CompletionFilter>("all");
   const [page, setPage] = useState(1);
   const [slideDirection, setSlideDirection] = useState<"next" | "prev">("next");
   const [error, setError] = useState("");
@@ -52,18 +61,39 @@ export function AdminFolderLibrary() {
       const [foldersResult, videosResult] = await Promise.all([
         supabase
           .from("folders")
-          .select("id,name,description,thumbnail_path,is_published,created_at")
+          .select("id,name,description,thumbnail_path,is_published,completion_status,created_at")
           .order("created_at", { ascending: false }),
         supabase
           .from("videos")
           .select("folder_id,visibility"),
       ]);
 
+      let resolvedFoldersResult: { data: AdminFolder[] | null; error: { message: string } | null } = {
+        data: (foldersResult.data ?? []).map((row) => ({
+          ...row,
+          completion_status: normalizeCompletionStatus(row.completion_status),
+        })) as AdminFolder[],
+        error: foldersResult.error,
+      };
+      if (isMissingCompletionStatusColumn(foldersResult.error)) {
+        const fallback = await supabase
+          .from("folders")
+          .select("id,name,description,thumbnail_path,is_published,created_at")
+          .order("created_at", { ascending: false });
+        resolvedFoldersResult = {
+          data: (fallback.data ?? []).map((row) => ({
+            ...row,
+            completion_status: "ongoing" as const,
+          })) as AdminFolder[],
+          error: fallback.error,
+        };
+      }
+
       if (cancelled) return;
-      if (foldersResult.error) {
-        setError(foldersResult.error.message);
+      if (resolvedFoldersResult.error) {
+        setError(resolvedFoldersResult.error.message);
       } else {
-        setFolders((foldersResult.data ?? []) as AdminFolder[]);
+        setFolders(resolvedFoldersResult.data ?? []);
         if (!videosResult.error && videosResult.data) {
           const nextStats: Record<string, FolderStats> = {};
           for (const row of videosResult.data as VideoStatRow[]) {
@@ -89,14 +119,21 @@ export function AdminFolderLibrary() {
 
   const publishedCount = folders.filter((folder) => folder.is_published).length;
   const draftCount = folders.length - publishedCount;
+  const visibilityFilteredFolders = folders.filter((folder) => {
+    if (filter === "published") return folder.is_published;
+    if (filter === "draft") return !folder.is_published;
+    return true;
+  });
+  const completeCount = visibilityFilteredFolders.filter((folder) => folder.completion_status === "complete").length;
+  const ongoingCount = visibilityFilteredFolders.length - completeCount;
   const totalPrivateVideos = Object.values(statsByFolder).reduce(
     (sum, item) => sum + item.privateCount,
     0,
   );
 
-  const visibleFolders = folders.filter((folder) => {
-    if (filter === "published") return folder.is_published;
-    if (filter === "draft") return !folder.is_published;
+  const visibleFolders = visibilityFilteredFolders.filter((folder) => {
+    if (completionFilter === "complete") return folder.completion_status === "complete";
+    if (completionFilter === "ongoing") return folder.completion_status === "ongoing";
     return true;
   });
 
@@ -109,6 +146,12 @@ export function AdminFolderLibrary() {
 
   function selectFilter(nextFilter: FolderFilter) {
     setFilter(nextFilter);
+    setSlideDirection("prev");
+    setPage(1);
+  }
+
+  function selectCompletionFilter(nextFilter: CompletionFilter) {
+    setCompletionFilter(nextFilter);
     setSlideDirection("prev");
     setPage(1);
   }
@@ -147,34 +190,66 @@ export function AdminFolderLibrary() {
   return (
     <div className="admin-home-content">
       <div className="admin-home-toolbar">
-        <div className="admin-filter-tabs" role="tablist" aria-label="Filter status folder">
-          <button
-            type="button"
-            role="tab"
-            aria-selected={filter === "all"}
-            className={`admin-filter-tab${filter === "all" ? " is-active" : ""}`}
-            onClick={() => selectFilter("all")}
-          >
-            Semua <span>{folders.length}</span>
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={filter === "published"}
-            className={`admin-filter-tab${filter === "published" ? " is-active" : ""}`}
-            onClick={() => selectFilter("published")}
-          >
-            Published <span>{publishedCount}</span>
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={filter === "draft"}
-            className={`admin-filter-tab${filter === "draft" ? " is-active" : ""}`}
-            onClick={() => selectFilter("draft")}
-          >
-            Draft <span>{draftCount}</span>
-          </button>
+        <div className="admin-filter-groups">
+          <div className="admin-filter-tabs" role="tablist" aria-label="Filter status folder">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={filter === "all"}
+              className={`admin-filter-tab${filter === "all" ? " is-active" : ""}`}
+              onClick={() => selectFilter("all")}
+            >
+              Semua <span>{folders.length}</span>
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={filter === "published"}
+              className={`admin-filter-tab${filter === "published" ? " is-active" : ""}`}
+              onClick={() => selectFilter("published")}
+            >
+              Published <span>{publishedCount}</span>
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={filter === "draft"}
+              className={`admin-filter-tab${filter === "draft" ? " is-active" : ""}`}
+              onClick={() => selectFilter("draft")}
+            >
+              Draft <span>{draftCount}</span>
+            </button>
+          </div>
+
+          <div className="admin-filter-tabs" role="tablist" aria-label="Filter status kelengkapan video">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={completionFilter === "all"}
+              className={`admin-filter-tab${completionFilter === "all" ? " is-active" : ""}`}
+              onClick={() => selectCompletionFilter("all")}
+            >
+              Semua status <span>{visibilityFilteredFolders.length}</span>
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={completionFilter === "complete"}
+              className={`admin-filter-tab${completionFilter === "complete" ? " is-active" : ""}`}
+              onClick={() => selectCompletionFilter("complete")}
+            >
+              Complete <span>{completeCount}</span>
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={completionFilter === "ongoing"}
+              className={`admin-filter-tab${completionFilter === "ongoing" ? " is-active" : ""}`}
+              onClick={() => selectCompletionFilter("ongoing")}
+            >
+              Ongoing <span>{ongoingCount}</span>
+            </button>
+          </div>
         </div>
 
         {totalPrivateVideos > 0 && (
@@ -189,15 +264,17 @@ export function AdminFolderLibrary() {
         <div className="empty-state">
           <h3>Tidak ada folder di kategori ini</h3>
           <p>
-            {filter === "draft"
-              ? "Semua folder saat ini berstatus Published."
-              : "Belum ada folder yang dipublikasikan."}
+            {completionFilter !== "all"
+              ? `Tidak ada folder berstatus ${getCompletionStatusLabel(completionFilter)} pada filter ini.`
+              : filter === "draft"
+                ? "Semua folder saat ini berstatus Published."
+                : "Belum ada folder yang dipublikasikan."}
           </p>
         </div>
       ) : (
         <>
           <div
-            key={`admin-home-folders-slide-${filter}-${safePage}`}
+            key={`admin-home-folders-slide-${filter}-${completionFilter}-${safePage}`}
             className={`folder-grid slide-stage slide-from-${slideDirection}`}
           >
             {pagedFolders.map((folder) => {
@@ -207,6 +284,7 @@ export function AdminFolderLibrary() {
                   : supabase?.storage.from("folders").getPublicUrl(folder.thumbnail_path).data.publicUrl
                 : null;
               const stats = statsByFolder[folder.id] ?? { total: 0, privateCount: 0 };
+              const isComplete = folder.completion_status === "complete";
 
               return (
                 <Link
@@ -219,6 +297,16 @@ export function AdminFolderLibrary() {
                   </div>
                   <div className="folder-card-copy">
                     <div className="folder-card-badges">
+                      <span
+                        className={`status-pill admin-inline-pill ${isComplete ? "complete" : "ongoing"}`}
+                      >
+                        {isComplete ? (
+                          <CheckCircle2 size={11} aria-hidden="true" />
+                        ) : (
+                          <Clock size={11} aria-hidden="true" />
+                        )}
+                        {getCompletionStatusLabel(folder.completion_status)}
+                      </span>
                       <span
                         className={
                           folder.is_published

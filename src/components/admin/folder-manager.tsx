@@ -1,8 +1,14 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { X } from "lucide-react";
+import { CheckCircle2, Clock, X } from "lucide-react";
 import { createBrowserClient } from "@/lib/supabase/client";
+import {
+  getCompletionStatusLabel,
+  isMissingCompletionStatusColumn,
+  normalizeCompletionStatus,
+  type FolderCompletionStatus,
+} from "@/lib/folder-status";
 import { SlidePager } from "@/components/ui/slide-pager";
 
 type Folder = {
@@ -12,8 +18,11 @@ type Folder = {
   description: string | null;
   thumbnail_path: string | null;
   is_published: boolean;
+  completion_status: FolderCompletionStatus;
   created_at: string;
 };
+
+type CompletionFilter = "all" | FolderCompletionStatus;
 
 const MAX_COVER_SIZE = 5 * 1024 * 1024;
 const IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"];
@@ -56,6 +65,9 @@ export function FolderManager() {
   const [description, setDescription] = useState("");
   const [cover, setCover] = useState<File | null>(null);
   const [published, setPublished] = useState(true);
+  const [completionStatus, setCompletionStatus] = useState<FolderCompletionStatus>("ongoing");
+  const [statusFilter, setStatusFilter] = useState<CompletionFilter>("all");
+  const [migrationMissing, setMigrationMissing] = useState(false);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
@@ -67,6 +79,7 @@ export function FolderManager() {
   const [editName, setEditName] = useState("");
   const [editDescription, setEditDescription] = useState("");
   const [editPublished, setEditPublished] = useState(true);
+  const [editCompletionStatus, setEditCompletionStatus] = useState<FolderCompletionStatus>("ongoing");
   const [editCoverFile, setEditCoverFile] = useState<File | null>(null);
   const [removeExistingCover, setRemoveExistingCover] = useState(false);
   const [editBusy, setEditBusy] = useState(false);
@@ -76,37 +89,60 @@ export function FolderManager() {
   const [deleteBusy, setDeleteBusy] = useState(false);
   const [deleteError, setDeleteError] = useState("");
 
+  const fetchFoldersWithFallback = useCallback(async () => {
+    if (!supabase) return { data: null, error: null, missingColumn: false };
+    const result = await supabase
+      .from("folders")
+      .select("id,name,slug,description,thumbnail_path,is_published,completion_status,created_at")
+      .order("created_at", { ascending: false });
+    if (isMissingCompletionStatusColumn(result.error)) {
+      const fallback = await supabase
+        .from("folders")
+        .select("id,name,slug,description,thumbnail_path,is_published,created_at")
+        .order("created_at", { ascending: false });
+      return {
+        data: (fallback.data ?? []).map((row) => ({ ...row, completion_status: "ongoing" as const })) as Folder[],
+        error: fallback.error,
+        missingColumn: true,
+      };
+    }
+    return {
+      data: (result.data ?? []).map((row) => ({
+        ...row,
+        completion_status: normalizeCompletionStatus(row.completion_status),
+      })) as Folder[],
+      error: result.error,
+      missingColumn: false,
+    };
+  }, [supabase]);
+
   const refreshFolders = useCallback(async () => {
     if (!supabase) return;
-    const { data, error: queryError } = await supabase
-      .from("folders")
-      .select("id,name,slug,description,thumbnail_path,is_published,created_at")
-      .order("created_at", { ascending: false });
+    const { data, error: queryError, missingColumn } = await fetchFoldersWithFallback();
     if (queryError) setError(queryError.message);
     else {
       setError("");
-      setFolders((data ?? []) as Folder[]);
+      setMigrationMissing(missingColumn);
+      setFolders(data ?? []);
     }
-  }, [supabase]);
+  }, [fetchFoldersWithFallback, supabase]);
 
   useEffect(() => {
     let cancelled = false;
     async function load() {
       if (!supabase) return;
-      const { data, error: queryError } = await supabase
-        .from("folders")
-        .select("id,name,slug,description,thumbnail_path,is_published,created_at")
-        .order("created_at", { ascending: false });
+      const { data, error: queryError, missingColumn } = await fetchFoldersWithFallback();
       if (cancelled) return;
       if (queryError) setError(queryError.message);
       else {
         setError("");
-        setFolders((data ?? []) as Folder[]);
+        setMigrationMissing(missingColumn);
+        setFolders(data ?? []);
       }
     }
     void load();
     return () => { cancelled = true; };
-  }, [supabase]);
+  }, [fetchFoldersWithFallback, supabase]);
 
   const closeDeleteModal = useCallback(() => {
     if (deleteBusy) return;
@@ -175,14 +211,18 @@ export function FolderManager() {
         if (uploadError) throw uploadError;
       }
 
-      const { error: insertError } = await supabase.from("folders").insert({
+      const insertPayload: Record<string, unknown> = {
         name: name.trim(),
         slug,
         description: description.trim() || null,
         thumbnail_path: coverPath,
         is_published: published,
         created_by: userData.user.id,
-      });
+      };
+      if (!migrationMissing) {
+        insertPayload.completion_status = completionStatus;
+      }
+      const { error: insertError } = await supabase.from("folders").insert(insertPayload);
       if (insertError) {
         if (coverPath) {
           const { error: cleanupError } = await supabase.storage.from("folders").remove([coverPath]);
@@ -197,6 +237,7 @@ export function FolderManager() {
       setDescription("");
       setCover(null);
       setPublished(true);
+      setCompletionStatus("ongoing");
       formRef.current?.reset();
       setPage(1);
       setNotice("Folder created successfully.");
@@ -214,6 +255,7 @@ export function FolderManager() {
     setEditName(folder.name);
     setEditDescription(folder.description ?? "");
     setEditPublished(folder.is_published);
+    setEditCompletionStatus(normalizeCompletionStatus(folder.completion_status));
     setEditCoverFile(null);
     setRemoveExistingCover(false);
     setEditError("");
@@ -260,15 +302,19 @@ export function FolderManager() {
         nextCoverPath = uploadedCoverPath;
       }
 
+      const updatePayload: Record<string, unknown> = {
+        name: trimmedName,
+        description: editDescription.trim() || null,
+        thumbnail_path: nextCoverPath,
+        is_published: editPublished,
+        updated_at: new Date().toISOString(),
+      };
+      if (!migrationMissing) {
+        updatePayload.completion_status = editCompletionStatus;
+      }
       const { error: updateError } = await supabase
         .from("folders")
-        .update({
-          name: trimmedName,
-          description: editDescription.trim() || null,
-          thumbnail_path: nextCoverPath,
-          is_published: editPublished,
-          updated_at: new Date().toISOString(),
-        })
+        .update(updatePayload)
         .eq("id", editingFolder.id)
         .select("id")
         .single();
@@ -346,12 +392,25 @@ export function FolderManager() {
   }
 
   const editingCoverPreview = editingFolder ? resolveCoverUrl(editingFolder.thumbnail_path, supabase) : null;
-  const totalPages = Math.max(1, Math.ceil(folders.length / FOLDERS_PER_SLIDE));
+  const completeCount = folders.filter((folder) => folder.completion_status === "complete").length;
+  const ongoingCount = folders.length - completeCount;
+  const visibleFolders = folders.filter((folder) => {
+    if (statusFilter === "complete") return folder.completion_status === "complete";
+    if (statusFilter === "ongoing") return folder.completion_status === "ongoing";
+    return true;
+  });
+  const totalPages = Math.max(1, Math.ceil(visibleFolders.length / FOLDERS_PER_SLIDE));
   const safePage = Math.min(page, totalPages);
-  const pagedFolders = folders.slice(
+  const pagedFolders = visibleFolders.slice(
     (safePage - 1) * FOLDERS_PER_SLIDE,
     safePage * FOLDERS_PER_SLIDE,
   );
+
+  function selectStatusFilter(nextFilter: CompletionFilter) {
+    setStatusFilter(nextFilter);
+    setSlideDirection("prev");
+    setPage(1);
+  }
 
   return (
     <div className="admin-workspace">
@@ -363,21 +422,85 @@ export function FolderManager() {
         <div className="field"><label htmlFor="folder-name">Folder name</label><input id="folder-name" required maxLength={100} value={name} onChange={(event) => setName(event.target.value)} /></div>
         <div className="field"><label htmlFor="folder-description">Description</label><textarea id="folder-description" rows={3} maxLength={1000} value={description} onChange={(event) => setDescription(event.target.value)} /></div>
         <div className="field"><label htmlFor="folder-cover">Cover image (optional, max 5 MB)</label><input id="folder-cover" type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => setCover(event.target.files?.[0] ?? null)} /></div>
+        <div className="field">
+          <label>Status video folder</label>
+          <div className="admin-status-toggle" role="radiogroup" aria-label="Status video folder">
+            <button
+              type="button"
+              role="radio"
+              aria-checked={completionStatus === "ongoing"}
+              className={`admin-status-option${completionStatus === "ongoing" ? " is-active is-ongoing" : ""}`}
+              onClick={() => setCompletionStatus("ongoing")}
+              disabled={migrationMissing}
+            >
+              <Clock size={14} aria-hidden="true" /> Ongoing
+            </button>
+            <button
+              type="button"
+              role="radio"
+              aria-checked={completionStatus === "complete"}
+              className={`admin-status-option${completionStatus === "complete" ? " is-active is-complete" : ""}`}
+              onClick={() => setCompletionStatus("complete")}
+              disabled={migrationMissing}
+            >
+              <CheckCircle2 size={14} aria-hidden="true" /> Complete
+            </button>
+          </div>
+        </div>
         <label className="check-field"><input type="checkbox" checked={published} onChange={(event) => setPublished(event.target.checked)} /> Publish this folder</label>
         <button className="auth-submit" disabled={busy}>{busy ? "Creating folder…" : "Create folder"}</button>
       </form>
 
       <section className="admin-list">
         <div className="section-heading"><div><p className="eyebrow">Library</p><h2>Folders</h2></div></div>
+        {migrationMissing && (
+          <div className="notice" role="status">
+            Kolom <code>completion_status</code> belum ada di database. Jalankan migrasi <code>supabase/migrations/005_folder_completion_status.sql</code> di Supabase SQL Editor untuk mengaktifkan penyimpanan status Complete/Ongoing.
+          </div>
+        )}
+        {folders.length > 0 && (
+          <div className="admin-folder-filter-bar">
+            <div className="admin-filter-tabs" role="tablist" aria-label="Filter status kelengkapan folder">
+              <button
+                type="button"
+                role="tab"
+                aria-selected={statusFilter === "all"}
+                className={`admin-filter-tab${statusFilter === "all" ? " is-active" : ""}`}
+                onClick={() => selectStatusFilter("all")}
+              >
+                Semua <span>{folders.length}</span>
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={statusFilter === "complete"}
+                className={`admin-filter-tab${statusFilter === "complete" ? " is-active" : ""}`}
+                onClick={() => selectStatusFilter("complete")}
+              >
+                Complete <span>{completeCount}</span>
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={statusFilter === "ongoing"}
+                className={`admin-filter-tab${statusFilter === "ongoing" ? " is-active" : ""}`}
+                onClick={() => selectStatusFilter("ongoing")}
+              >
+                Ongoing <span>{ongoingCount}</span>
+              </button>
+            </div>
+          </div>
+        )}
         {error && folders.length > 0 && <div className="notice" role="alert">{error}</div>}
         {listError && <div className="notice" role="alert">{listError}</div>}
         {listNotice && <div className="notice success" role="status">{listNotice}</div>}
         <div
-          key={`admin-folders-slide-${safePage}`}
+          key={`admin-folders-slide-${statusFilter}-${safePage}`}
           className={`slide-stage slide-from-${slideDirection}`}
         >
         {pagedFolders.map((folder) => {
           const thumb = resolveCoverUrl(folder.thumbnail_path, supabase);
+          const isComplete = folder.completion_status === "complete";
           return (
             <article className="admin-list-row admin-folder-row" key={folder.id}>
               <div className="admin-folder-info">
@@ -390,6 +513,10 @@ export function FolderManager() {
                 </div>
               </div>
               <div className="admin-row-actions">
+                <span className={`status-pill admin-inline-pill ${isComplete ? "complete" : "ongoing"}`}>
+                  {isComplete ? <CheckCircle2 size={11} aria-hidden="true" /> : <Clock size={11} aria-hidden="true" />}
+                  {getCompletionStatusLabel(folder.completion_status)}
+                </span>
                 <span className={folder.is_published ? "status-pill published" : "status-pill"}>
                   {folder.is_published ? "Published" : "Draft"}
                 </span>
@@ -414,7 +541,7 @@ export function FolderManager() {
         </div>
         <SlidePager
           currentPage={safePage}
-          totalItems={folders.length}
+          totalItems={visibleFolders.length}
           pageSize={FOLDERS_PER_SLIDE}
           itemLabel="folder"
           onPageChange={(nextPage, direction) => {
@@ -422,6 +549,11 @@ export function FolderManager() {
             setPage(nextPage);
           }}
         />
+        {!error && folders.length > 0 && visibleFolders.length === 0 && (
+          <div className="empty-state">
+            <p>Belum ada folder dengan status {getCompletionStatusLabel(statusFilter as FolderCompletionStatus)}.</p>
+          </div>
+        )}
         {!error && folders.length === 0 && <div className="empty-state"><p>No folders have been created.</p></div>}
       </section>
 
@@ -505,6 +637,31 @@ export function FolderManager() {
                     Hapus cover image saat ini
                   </label>
                 )}
+              </div>
+              <div className="field">
+                <label>Status video folder</label>
+                <div className="admin-status-toggle" role="radiogroup" aria-label="Status kelengkapan video folder">
+                  <button
+                    type="button"
+                    role="radio"
+                    aria-checked={editCompletionStatus === "ongoing"}
+                    className={`admin-status-option${editCompletionStatus === "ongoing" ? " is-active is-ongoing" : ""}`}
+                    onClick={() => setEditCompletionStatus("ongoing")}
+                    disabled={editBusy || migrationMissing}
+                  >
+                    <Clock size={14} aria-hidden="true" /> Ongoing
+                  </button>
+                  <button
+                    type="button"
+                    role="radio"
+                    aria-checked={editCompletionStatus === "complete"}
+                    className={`admin-status-option${editCompletionStatus === "complete" ? " is-active is-complete" : ""}`}
+                    onClick={() => setEditCompletionStatus("complete")}
+                    disabled={editBusy || migrationMissing}
+                  >
+                    <CheckCircle2 size={14} aria-hidden="true" /> Complete
+                  </button>
+                </div>
               </div>
               <label className="check-field">
                 <input

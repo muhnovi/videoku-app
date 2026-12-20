@@ -2,7 +2,14 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
+import { CheckCircle2, Clock } from "lucide-react";
 import { createBrowserClient } from "@/lib/supabase/client";
+import {
+  getCompletionStatusLabel,
+  isMissingCompletionStatusColumn,
+  normalizeCompletionStatus,
+  type FolderCompletionStatus,
+} from "@/lib/folder-status";
 import { SlidePager } from "@/components/ui/slide-pager";
 
 type Folder = {
@@ -10,6 +17,7 @@ type Folder = {
   name: string;
   description: string | null;
   thumbnail_path: string | null;
+  completion_status: FolderCompletionStatus;
 };
 
 const FOLDERS_PER_SLIDE = 5;
@@ -32,14 +40,40 @@ export function FolderLibrary() {
         return;
       }
 
-      const { data, error: queryError } = await supabase
+      const result = await supabase
         .from("public_folders")
-        .select("id,name,description,thumbnail_path")
+        .select("id,name,description,thumbnail_path,completion_status")
         .order("created_at", { ascending: false });
 
+      if (isMissingCompletionStatusColumn(result.error)) {
+        const fallback = await supabase
+          .from("public_folders")
+          .select("id,name,description,thumbnail_path")
+          .order("created_at", { ascending: false });
+        if (cancelled) return;
+        if (fallback.error) setError(fallback.error.message);
+        else {
+          setFolders(
+            (fallback.data ?? []).map((row) => ({
+              ...row,
+              completion_status: "ongoing" as const,
+            })) as Folder[],
+          );
+        }
+        setLoading(false);
+        return;
+      }
+
       if (cancelled) return;
-      if (queryError) setError(queryError.message);
-      else setFolders((data ?? []) as Folder[]);
+      if (result.error) setError(result.error.message);
+      else {
+        setFolders(
+          (result.data ?? []).map((row) => ({
+            ...row,
+            completion_status: normalizeCompletionStatus(row.completion_status),
+          })) as Folder[],
+        );
+      }
       setLoading(false);
     }
 
@@ -79,12 +113,23 @@ export function FolderLibrary() {
               : supabase?.storage.from("folders").getPublicUrl(folder.thumbnail_path).data.publicUrl
             : null;
 
+          const isComplete = folder.completion_status === "complete";
           return (
             <Link href={`/folder/${folder.id}`} className="folder-card" key={folder.id}>
               <div className="folder-cover">
                 {cover ? <img src={cover} alt="" /> : <span aria-hidden="true">V</span>}
               </div>
               <div className="folder-card-copy">
+                <div className="folder-card-badges">
+                  <span className={`status-pill admin-inline-pill ${isComplete ? "complete" : "ongoing"}`}>
+                    {isComplete ? (
+                      <CheckCircle2 size={11} aria-hidden="true" />
+                    ) : (
+                      <Clock size={11} aria-hidden="true" />
+                    )}
+                    {getCompletionStatusLabel(folder.completion_status)}
+                  </span>
+                </div>
                 <h2>{folder.name}</h2>
                 <p>{folder.description || "A curated collection of videos."}</p>
               </div>
