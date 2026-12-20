@@ -6,18 +6,16 @@ import { usePathname } from "next/navigation";
 import { Home, Bookmark, UserRound, LogOut, LayoutDashboard } from "lucide-react";
 import type { Session } from "@supabase/supabase-js";
 import { createBrowserClient } from "@/lib/supabase/client";
+import { HeaderSearch } from "@/components/layout/header-search";
 
 export function Header() {
   const supabase = useMemo(() => createBrowserClient(), []);
   const pathname = usePathname();
   const [authRole, setAuthRole] = useState<"admin" | "user" | null>(null);
-  const [authChecked, setAuthChecked] = useState(false);
+  const [authChecked, setAuthChecked] = useState(() => !supabase);
 
   useEffect(() => {
-    if (!supabase) {
-      setAuthChecked(true);
-      return;
-    }
+    if (!supabase) return;
 
     const client = supabase;
     let cancelled = false;
@@ -116,6 +114,7 @@ export function Header() {
         )}
       </nav>
       <div className="header-actions">
+        <HeaderSearch authRole={authRole} />
         {!authChecked
           ? <span className="auth-action-pending" aria-label="Checking account" />
           : isLoggedIn

@@ -1119,6 +1119,7 @@ export function FolderVideoFeed({
   routePath,
   folderIsPublished,
   showVisibilityBadges = false,
+  initialVideoId = null,
 }: {
   folderId: string;
   folderName: string;
@@ -1129,11 +1130,22 @@ export function FolderVideoFeed({
   routePath?: string;
   folderIsPublished?: boolean;
   showVisibilityBadges?: boolean;
+  initialVideoId?: string | null;
 }) {
   const supabase = useMemo(() => createBrowserClient(), []);
   const pathname = usePathname();
+  const resolvedInitialIndex = useMemo(() => {
+    if (!initialVideoId) return 0;
+    const foundIndex = videos.findIndex((video) => video.id === initialVideoId);
+    return foundIndex >= 0 ? foundIndex : 0;
+  }, [initialVideoId, videos]);
   const [urlCache, setUrlCache] = useState<Record<string, string>>({});
-  const [activeIndex, setActiveIndex] = useState(0);
+  const [activeIndex, setActiveIndex] = useState(resolvedInitialIndex);
+  const [prevInitialVideoId, setPrevInitialVideoId] = useState<string | null>(initialVideoId);
+  if (initialVideoId !== prevInitialVideoId) {
+    setPrevInitialVideoId(initialVideoId);
+    setActiveIndex(resolvedInitialIndex);
+  }
   const [expanded, setExpanded] = useState(false);
   const [expandInitial, setExpandInitial] = useState<{ index: number; time: number }>({ index: 0, time: 0 });
   const feedIsCurrent = pathname === (routePath ?? `/folder/${folderId}`);

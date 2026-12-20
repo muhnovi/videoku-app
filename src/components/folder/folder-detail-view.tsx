@@ -9,7 +9,13 @@ import { FolderVideoFeed, type FolderVideo } from "@/components/folder/folder-vi
 type Folder = { id: string; name: string; description: string | null; thumbnail_path: string | null };
 type FolderVideoRow = FolderVideo & { created_at: string | null };
 
-export function FolderDetailView({ folderId }: { folderId: string }) {
+export function FolderDetailView({
+  folderId,
+  initialVideoId = null,
+}: {
+  folderId: string;
+  initialVideoId?: string | null;
+}) {
   const supabase = useMemo(() => createBrowserClient(), []);
   const [folder, setFolder] = useState<Folder | null>(null);
   const [videos, setVideos] = useState<FolderVideo[]>([]);
@@ -49,7 +55,17 @@ export function FolderDetailView({ folderId }: { folderId: string }) {
   if (error) return <section className="page-shell"><p className="eyebrow">Folder</p><h1 className="page-title">Could not load folder</h1><div className="notice" role="alert">{error}</div><Link className="secondary-button" href="/">Back to folders</Link></section>;
   if (!folder) return <section className="page-shell"><p className="eyebrow">Folder</p><h1 className="page-title">Folder not found</h1><p className="page-lead">This folder may have been removed or is not available to your account.</p><Link className="secondary-button" href="/">Back to folders</Link></section>;
 
-  if (videos.length) return <FolderVideoFeed folderId={folder.id} folderName={folder.name} folderDescription={folder.description} videos={videos} />;
+  if (videos.length) {
+    return (
+      <FolderVideoFeed
+        folderId={folder.id}
+        folderName={folder.name}
+        folderDescription={folder.description}
+        videos={videos}
+        initialVideoId={initialVideoId}
+      />
+    );
+  }
   return (
     <section className="page-shell">
       <Link href="/" className="text-link">← All folders</Link>

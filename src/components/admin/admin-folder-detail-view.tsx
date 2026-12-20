@@ -20,7 +20,13 @@ type AdminVideoRow = FolderVideo & {
   visibility: string | null;
 };
 
-export function AdminFolderDetailView({ folderId }: { folderId: string }) {
+export function AdminFolderDetailView({
+  folderId,
+  initialVideoId = null,
+}: {
+  folderId: string;
+  initialVideoId?: string | null;
+}) {
   const supabase = useMemo(() => createBrowserClient(), []);
   const [folder, setFolder] = useState<AdminFolder | null>(null);
   const [videos, setVideos] = useState<FolderVideo[]>([]);
@@ -122,6 +128,7 @@ export function AdminFolderDetailView({ folderId }: { folderId: string }) {
         routePath={`/admin/home/${folder.id}`}
         folderIsPublished={folder.is_published}
         showVisibilityBadges
+        initialVideoId={initialVideoId}
       />
     );
   }

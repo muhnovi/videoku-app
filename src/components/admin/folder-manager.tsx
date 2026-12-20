@@ -460,7 +460,7 @@ export function FolderManager() {
         )}
         {folders.length > 0 && (
           <div className="admin-folder-filter-bar">
-            <div className="admin-filter-tabs" role="tablist" aria-label="Filter status kelengkapan folder">
+            <div className="admin-filter-tabs is-completion" role="tablist" aria-label="Filter status kelengkapan folder">
               <button
                 type="button"
                 role="tab"
@@ -468,7 +468,8 @@ export function FolderManager() {
                 className={`admin-filter-tab${statusFilter === "all" ? " is-active" : ""}`}
                 onClick={() => selectStatusFilter("all")}
               >
-                Semua <span>{folders.length}</span>
+                <span className="admin-filter-tab-text">Semua</span>
+                <span className="admin-filter-tab-count">{folders.length}</span>
               </button>
               <button
                 type="button"
@@ -477,7 +478,8 @@ export function FolderManager() {
                 className={`admin-filter-tab${statusFilter === "complete" ? " is-active" : ""}`}
                 onClick={() => selectStatusFilter("complete")}
               >
-                Complete <span>{completeCount}</span>
+                <span className="admin-filter-tab-text">Complete</span>
+                <span className="admin-filter-tab-count">{completeCount}</span>
               </button>
               <button
                 type="button"
@@ -486,7 +488,8 @@ export function FolderManager() {
                 className={`admin-filter-tab${statusFilter === "ongoing" ? " is-active" : ""}`}
                 onClick={() => selectStatusFilter("ongoing")}
               >
-                Ongoing <span>{ongoingCount}</span>
+                <span className="admin-filter-tab-text">Ongoing</span>
+                <span className="admin-filter-tab-count">{ongoingCount}</span>
               </button>
             </div>
           </div>

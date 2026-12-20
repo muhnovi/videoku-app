@@ -191,64 +191,88 @@ export function AdminFolderLibrary() {
     <div className="admin-home-content">
       <div className="admin-home-toolbar">
         <div className="admin-filter-groups">
-          <div className="admin-filter-tabs" role="tablist" aria-label="Filter status folder">
-            <button
-              type="button"
-              role="tab"
-              aria-selected={filter === "all"}
-              className={`admin-filter-tab${filter === "all" ? " is-active" : ""}`}
-              onClick={() => selectFilter("all")}
+          <div className="admin-filter-group">
+            <span className="admin-filter-label" id="admin-filter-publication-label">
+              Status publikasi
+            </span>
+            <div
+              className="admin-filter-tabs is-publication"
+              role="tablist"
+              aria-labelledby="admin-filter-publication-label"
             >
-              Semua <span>{folders.length}</span>
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={filter === "published"}
-              className={`admin-filter-tab${filter === "published" ? " is-active" : ""}`}
-              onClick={() => selectFilter("published")}
-            >
-              Published <span>{publishedCount}</span>
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={filter === "draft"}
-              className={`admin-filter-tab${filter === "draft" ? " is-active" : ""}`}
-              onClick={() => selectFilter("draft")}
-            >
-              Draft <span>{draftCount}</span>
-            </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={filter === "all"}
+                className={`admin-filter-tab${filter === "all" ? " is-active" : ""}`}
+                onClick={() => selectFilter("all")}
+              >
+                <span className="admin-filter-tab-text">Semua</span>
+                <span className="admin-filter-tab-count">{folders.length}</span>
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={filter === "published"}
+                className={`admin-filter-tab${filter === "published" ? " is-active" : ""}`}
+                onClick={() => selectFilter("published")}
+              >
+                <span className="admin-filter-tab-text">Published</span>
+                <span className="admin-filter-tab-count">{publishedCount}</span>
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={filter === "draft"}
+                className={`admin-filter-tab${filter === "draft" ? " is-active" : ""}`}
+                onClick={() => selectFilter("draft")}
+              >
+                <span className="admin-filter-tab-text">Draft</span>
+                <span className="admin-filter-tab-count">{draftCount}</span>
+              </button>
+            </div>
           </div>
 
-          <div className="admin-filter-tabs" role="tablist" aria-label="Filter status kelengkapan video">
-            <button
-              type="button"
-              role="tab"
-              aria-selected={completionFilter === "all"}
-              className={`admin-filter-tab${completionFilter === "all" ? " is-active" : ""}`}
-              onClick={() => selectCompletionFilter("all")}
+          <div className="admin-filter-group">
+            <span className="admin-filter-label" id="admin-filter-completion-label">
+              Kelengkapan seri
+            </span>
+            <div
+              className="admin-filter-tabs is-completion"
+              role="tablist"
+              aria-labelledby="admin-filter-completion-label"
             >
-              Semua status <span>{visibilityFilteredFolders.length}</span>
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={completionFilter === "complete"}
-              className={`admin-filter-tab${completionFilter === "complete" ? " is-active" : ""}`}
-              onClick={() => selectCompletionFilter("complete")}
-            >
-              Complete <span>{completeCount}</span>
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={completionFilter === "ongoing"}
-              className={`admin-filter-tab${completionFilter === "ongoing" ? " is-active" : ""}`}
-              onClick={() => selectCompletionFilter("ongoing")}
-            >
-              Ongoing <span>{ongoingCount}</span>
-            </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={completionFilter === "all"}
+                className={`admin-filter-tab${completionFilter === "all" ? " is-active" : ""}`}
+                onClick={() => selectCompletionFilter("all")}
+              >
+                <span className="admin-filter-tab-text">Semua</span>
+                <span className="admin-filter-tab-count">{visibilityFilteredFolders.length}</span>
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={completionFilter === "complete"}
+                className={`admin-filter-tab${completionFilter === "complete" ? " is-active" : ""}`}
+                onClick={() => selectCompletionFilter("complete")}
+              >
+                <span className="admin-filter-tab-text">Complete</span>
+                <span className="admin-filter-tab-count">{completeCount}</span>
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={completionFilter === "ongoing"}
+                className={`admin-filter-tab${completionFilter === "ongoing" ? " is-active" : ""}`}
+                onClick={() => selectCompletionFilter("ongoing")}
+              >
+                <span className="admin-filter-tab-text">Ongoing</span>
+                <span className="admin-filter-tab-count">{ongoingCount}</span>
+              </button>
+            </div>
           </div>
         </div>
 
