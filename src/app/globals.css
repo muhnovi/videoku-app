@@ -187,6 +187,13 @@ button, input { font: inherit; }
 .admin-cover-preview { width: 100%; min-width: 0; max-width: 100%; height: 150px; display: grid; place-items: center; overflow: hidden; margin-bottom: 6px; border: 1px solid var(--line); border-radius: 12px; background: #e9e4da; }
 .admin-cover-preview img { display: block; width: 100%; height: 100%; min-width: 0; max-width: 100%; object-fit: cover; object-position: center; }
 .admin-inline-check { margin: 6px 0 0; }
+.video-thumbnail-preview-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-bottom: 8px; }
+.video-thumbnail-preview-card { display: grid; gap: 6px; min-width: 0; }
+.video-thumbnail-preview-label { font-size: 11px; font-weight: 600; color: var(--muted); letter-spacing: .04em; text-transform: uppercase; }
+.video-thumbnail-preview-frame { width: 100%; aspect-ratio: 16 / 9; display: grid; place-items: center; overflow: hidden; border: 1px solid var(--line); border-radius: 12px; background: #e9e4da; color: var(--muted); font-size: 12px; }
+.video-thumbnail-preview-frame.is-new { border-color: var(--ink); box-shadow: 0 0 0 2px rgba(18,17,15,.08); }
+.video-thumbnail-preview-frame img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: center; }
+.video-thumbnail-reset { justify-self: start; }
 .admin-modal-actions { display: flex; align-items: center; justify-content: flex-end; gap: 10px; margin-top: 22px; flex-wrap: wrap; }
 .admin-modal-actions .secondary-button, .admin-modal-actions .primary-button { border: 1px solid var(--line); cursor: pointer; }
 .admin-modal-actions .primary-button { border-color: var(--ink); }

@@ -20,6 +20,7 @@ import {
   X,
 } from "lucide-react";
 import { createBrowserClient } from "@/lib/supabase/client";
+import { resolveVideoThumbnailUrl } from "@/lib/thumbnail";
 import "./folder-video-feed.css";
 
 export type FolderVideo = {
@@ -63,12 +64,15 @@ function touchDistance(touches: React.TouchList) {
 }
 
 function resolvePosterUrl(
+  videoId: string,
   thumbnailPath: string | null,
   supabase: ReturnType<typeof createBrowserClient>,
 ) {
-  if (!thumbnailPath) return undefined;
-  if (/^https?:\/\//i.test(thumbnailPath)) return thumbnailPath;
-  return supabase?.storage.from("thumbnails").getPublicUrl(thumbnailPath).data.publicUrl;
+  return resolveVideoThumbnailUrl(
+    videoId,
+    thumbnailPath,
+    (path) => supabase?.storage.from("thumbnails").getPublicUrl(path).data.publicUrl,
+  );
 }
 
 function formatTime(value: number) {
@@ -1075,7 +1079,7 @@ function FullscreenVideoFeed({
       aria-label={`${folderName} fullscreen videos`}
     >
       {videos.map((video, index) => {
-        const poster = resolvePosterUrl(video.thumbnail_path, supabase);
+        const poster = resolvePosterUrl(video.id, video.thumbnail_path, supabase);
         return (
           <div
             className="story-fullscreen-slot"
@@ -1215,7 +1219,7 @@ export function FolderVideoFeed({
 
         <div className="story-deck-stack">
           {videos.map((video, index) => {
-            const poster = resolvePosterUrl(video.thumbnail_path, supabase);
+            const poster = resolvePosterUrl(video.id, video.thumbnail_path, supabase);
             const stackOffset = index - clampedActiveIndex;
             const active = feedIsCurrent && !expanded && stackOffset === 0;
             return (

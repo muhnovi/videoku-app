@@ -5,15 +5,20 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Check, ChevronDown } from "lucide-react";
 import { createBrowserClient } from "@/lib/supabase/client";
 import { SlidePager } from "@/components/ui/slide-pager";
+import {
+  MAX_THUMBNAIL_SIZE,
+  resolveVideoThumbnailUrl,
+  THUMBNAIL_IMAGE_TYPES,
+  validateThumbnailFile,
+} from "@/lib/thumbnail";
 
 type Folder = { id: string; name: string };
-type Video = { id: string; title: string; description: string | null; category: string | null; folder_id: string | null; visibility: string; created_at: string };
+type Video = { id: string; title: string; description: string | null; category: string | null; folder_id: string | null; visibility: string; thumbnail_path: string | null; created_at: string };
 type PickerOption = { value: string; label: string; description?: string };
 const MAX_VIDEO_SIZE = 50 * 1024 * 1024;
-const MAX_THUMBNAIL_SIZE = 5 * 1024 * 1024;
 const VIDEOS_PER_SLIDE = 10;
 const VIDEO_TYPES = ["video/mp4", "video/webm", "video/quicktime", "video/x-m4v"];
-const IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"];
+const IMAGE_TYPES: readonly string[] = THUMBNAIL_IMAGE_TYPES;
 
 function safeFileName(name: string) {
   return name.normalize("NFKD").replace(/[^\w.-]+/g, "-").replace(/^-+|-+$/g, "");
@@ -94,6 +99,9 @@ export function VideoManager() {
   const supabase = useMemo(() => createBrowserClient(), []);
   const formRef = useRef<HTMLFormElement>(null);
   const categoryPickerRef = useRef<HTMLDetailsElement>(null);
+  const editingThumbnailInputRef = useRef<HTMLInputElement>(null);
+  const cancelDeleteButtonRef = useRef<HTMLButtonElement>(null);
+  const lastDeleteTriggerRef = useRef<HTMLButtonElement | null>(null);
   const [folders, setFolders] = useState<Folder[]>([]);
   const [videos, setVideos] = useState<Video[]>([]);
   const [videoPage, setVideoPage] = useState(1);
@@ -116,15 +124,22 @@ export function VideoManager() {
   const [editingCategory, setEditingCategory] = useState("");
   const [editingFolderId, setEditingFolderId] = useState("");
   const [editingVisibility, setEditingVisibility] = useState("public");
+  const [editingThumbnailFile, setEditingThumbnailFile] = useState<File | null>(null);
+  const [editingThumbnailPreviewUrl, setEditingThumbnailPreviewUrl] = useState<string | null>(null);
+  const editingThumbnailPreviewUrlRef = useRef<string | null>(null);
+  const [editingThumbnailError, setEditingThumbnailError] = useState("");
   const [videoActionBusy, setVideoActionBusy] = useState(false);
   const [videoActionError, setVideoActionError] = useState("");
   const [videoActionNotice, setVideoActionNotice] = useState("");
+  const [deletingVideo, setDeletingVideo] = useState<Video | null>(null);
+  const [deleteBusy, setDeleteBusy] = useState(false);
+  const [deleteError, setDeleteError] = useState("");
 
   const loadData = useCallback(async () => {
     if (!supabase) return;
     const [folderResult, videoResult, categoryResult] = await Promise.all([
       supabase.from("folders").select("id,name").order("name"),
-      supabase.from("videos").select("id,title,description,category,folder_id,visibility,created_at").order("created_at", { ascending: false }).limit(200),
+      supabase.from("videos").select("id,title,description,category,folder_id,visibility,thumbnail_path,created_at").order("created_at", { ascending: false }).limit(200),
       supabase.from("videos").select("category").not("category", "is", null).order("category"),
     ]);
     const queryError = folderResult.error ?? videoResult.error ?? categoryResult.error;
@@ -139,7 +154,103 @@ export function VideoManager() {
     }
   }, [supabase]);
 
-  useEffect(() => { void loadData(); }, [loadData]);
+  useEffect(() => {
+    let cancelled = false;
+    async function load() {
+      if (!supabase) return;
+      const [folderResult, videoResult, categoryResult] = await Promise.all([
+        supabase.from("folders").select("id,name").order("name"),
+        supabase.from("videos").select("id,title,description,category,folder_id,visibility,thumbnail_path,created_at").order("created_at", { ascending: false }).limit(200),
+        supabase.from("videos").select("category").not("category", "is", null).order("category"),
+      ]);
+      if (cancelled) return;
+      const queryError = folderResult.error ?? videoResult.error ?? categoryResult.error;
+      if (queryError) setError(queryError.message);
+      else {
+        setError("");
+        setFolders((folderResult.data ?? []) as Folder[]);
+        setVideos((videoResult.data ?? []) as Video[]);
+        setCategoryOptions([...new Set((categoryResult.data ?? [])
+          .map(({ category }) => category?.trim())
+          .filter((value): value is string => Boolean(value)))].sort((a, b) => a.localeCompare(b)));
+      }
+    }
+    void load();
+    return () => { cancelled = true; };
+  }, [supabase]);
+
+  useEffect(() => {
+    return () => {
+      if (editingThumbnailPreviewUrlRef.current) {
+        URL.revokeObjectURL(editingThumbnailPreviewUrlRef.current);
+        editingThumbnailPreviewUrlRef.current = null;
+      }
+    };
+  }, []);
+
+  const closeDeleteModal = useCallback(() => {
+    if (deleteBusy) return;
+    setDeletingVideo(null);
+    setDeleteError("");
+    lastDeleteTriggerRef.current?.focus();
+  }, [deleteBusy]);
+
+  useEffect(() => {
+    if (!deletingVideo) return;
+    cancelDeleteButtonRef.current?.focus();
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") closeDeleteModal();
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [closeDeleteModal, deletingVideo]);
+
+  function revokePreviewUrl() {
+    if (editingThumbnailPreviewUrlRef.current) {
+      URL.revokeObjectURL(editingThumbnailPreviewUrlRef.current);
+      editingThumbnailPreviewUrlRef.current = null;
+    }
+    setEditingThumbnailPreviewUrl(null);
+  }
+
+  function clearEditingThumbnail() {
+    revokePreviewUrl();
+    setEditingThumbnailFile(null);
+    setEditingThumbnailError("");
+    if (editingThumbnailInputRef.current) {
+      editingThumbnailInputRef.current.value = "";
+    }
+  }
+
+  function handleEditingThumbnailChange(event: React.ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0] ?? null;
+    revokePreviewUrl();
+    if (!file) {
+      setEditingThumbnailFile(null);
+      setEditingThumbnailError("");
+      return;
+    }
+    const validationError = validateThumbnailFile(file);
+    if (validationError) {
+      setEditingThumbnailFile(null);
+      setEditingThumbnailError(validationError);
+      event.target.value = "";
+      return;
+    }
+    const nextUrl = URL.createObjectURL(file);
+    editingThumbnailPreviewUrlRef.current = nextUrl;
+    setEditingThumbnailPreviewUrl(nextUrl);
+    setEditingThumbnailError("");
+    setEditingThumbnailFile(file);
+  }
+
+  function resolveVideoThumb(video: Video) {
+    return resolveVideoThumbnailUrl(
+      video.id,
+      video.thumbnail_path,
+      (path) => supabase?.storage.from("thumbnails").getPublicUrl(path).data.publicUrl,
+    );
+  }
 
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -271,8 +382,15 @@ export function VideoManager() {
     setEditingCategory(video.category ?? "");
     setEditingFolderId(video.folder_id ?? "");
     setEditingVisibility(video.visibility);
+    clearEditingThumbnail();
     setVideoActionError("");
     setVideoActionNotice("");
+  }
+
+  function cancelEditing() {
+    setEditingVideoId(null);
+    clearEditingThumbnail();
+    setVideoActionError("");
   }
 
   async function saveVideo(event: React.FormEvent<HTMLFormElement>) {
@@ -282,7 +400,16 @@ export function VideoManager() {
     if (!supabase) { setVideoActionError("Supabase is not configured."); return; }
     if (!editingVideoId) return;
     if (!editingTitle.trim()) { setVideoActionError("Enter a video title."); return; }
+    if (editingThumbnailFile) {
+      const validationError = validateThumbnailFile(editingThumbnailFile);
+      if (validationError) {
+        setEditingThumbnailError(validationError);
+        setVideoActionError(validationError);
+        return;
+      }
+    }
 
+    const targetVideoId = editingVideoId;
     setVideoActionBusy(true);
     try {
       const updatedCategory = editingCategory.trim() || null;
@@ -296,17 +423,89 @@ export function VideoManager() {
       const { error: updateError } = await supabase
         .from("videos")
         .update({ ...updatedVideo, updated_at: new Date().toISOString() })
-        .eq("id", editingVideoId)
+        .eq("id", targetVideoId)
         .select("id")
         .single();
       if (updateError) throw updateError;
 
-      setVideos((current) => current.map((video) => video.id === editingVideoId ? { ...video, ...updatedVideo } : video));
+      setVideos((current) => current.map((video) => video.id === targetVideoId ? { ...video, ...updatedVideo } : video));
       if (updatedCategory) {
         setCategoryOptions((current) => [...new Set([...current, updatedCategory])].sort((a, b) => a.localeCompare(b)));
       }
+
+      if (editingThumbnailFile) {
+        const uploadUrlResponse = await fetch("/api/videos/thumbnail/upload-url", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            videoId: targetVideoId,
+            fileName: editingThumbnailFile.name,
+            contentType: editingThumbnailFile.type,
+            fileSize: editingThumbnailFile.size,
+          }),
+        });
+        const uploadDetails = await uploadUrlResponse.json() as {
+          uploadUrl?: string;
+          thumbnailPath?: string;
+          error?: string;
+        };
+        if (!uploadUrlResponse.ok || !uploadDetails.uploadUrl || !uploadDetails.thumbnailPath) {
+          throw new Error(
+            uploadDetails.error ?? "Detail video sudah disimpan, tetapi upload thumbnail ke R2 gagal disiapkan. Thumbnail lama tetap digunakan.",
+          );
+        }
+
+        let putResponse: Response;
+        try {
+          putResponse = await fetch(uploadDetails.uploadUrl, {
+            method: "PUT",
+            headers: { "Content-Type": editingThumbnailFile.type },
+            body: editingThumbnailFile,
+          });
+        } catch {
+          throw new Error(
+            "Detail video sudah disimpan, tetapi upload thumbnail ke Cloudflare R2 gagal. Periksa CORS bucket R2. Thumbnail lama tetap digunakan.",
+          );
+        }
+        if (!putResponse.ok) {
+          throw new Error(
+            `Detail video sudah disimpan, tetapi Cloudflare R2 menolak upload thumbnail (HTTP ${putResponse.status}). Thumbnail lama tetap digunakan.`,
+          );
+        }
+
+        const commitResponse = await fetch("/api/videos/thumbnail/commit", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            videoId: targetVideoId,
+            thumbnailPath: uploadDetails.thumbnailPath,
+          }),
+        });
+        const commitResult = await commitResponse.json() as {
+          thumbnailPath?: string;
+          error?: string;
+        };
+        if (!commitResponse.ok || !commitResult.thumbnailPath) {
+          throw new Error(
+            commitResult.error ?? "Detail video sudah disimpan, tetapi thumbnail baru gagal disimpan ke database. Thumbnail lama tetap digunakan.",
+          );
+        }
+
+        const savedThumbnailPath = commitResult.thumbnailPath;
+        setVideos((current) =>
+          current.map((video) =>
+            video.id === targetVideoId ? { ...video, thumbnail_path: savedThumbnailPath } : video,
+          ),
+        );
+      }
+
+      clearEditingThumbnail();
       setEditingVideoId(null);
-      setVideoActionNotice("Video details updated successfully.");
+      setVideoActionNotice(
+        editingThumbnailFile
+          ? "Detail video dan thumbnail berhasil diperbarui."
+          : "Detail video berhasil diperbarui.",
+      );
     } catch (cause) {
       setVideoActionError(cause instanceof Error ? cause.message : "The video could not be updated.");
     } finally {
@@ -314,28 +513,50 @@ export function VideoManager() {
     }
   }
 
-  async function deleteVideo(video: Video) {
-    if (!window.confirm(`Delete "${video.title}" and its stored video file? This cannot be undone.`)) return;
-
+  function openDeleteModal(video: Video, trigger: HTMLButtonElement) {
+    lastDeleteTriggerRef.current = trigger;
+    setDeletingVideo(video);
+    setDeleteError("");
     setVideoActionError("");
     setVideoActionNotice("");
-    setVideoActionBusy(true);
+  }
+
+  async function confirmDeleteVideo() {
+    if (!deletingVideo || deleteBusy) return;
+
+    setDeleteError("");
+    setDeleteBusy(true);
     try {
       const response = await fetch("/api/videos/delete", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ videoId: video.id }),
+        body: JSON.stringify({ videoId: deletingVideo.id }),
       });
       const result = await response.json() as { error?: string };
-      if (!response.ok) throw new Error(result.error ?? "The video could not be deleted.");
+      if (!response.ok) {
+        setDeleteError(result.error ?? "Video gagal dihapus.");
+        return;
+      }
 
-      setVideos((current) => current.filter((item) => item.id !== video.id));
-      if (editingVideoId === video.id) setEditingVideoId(null);
-      setVideoActionNotice("Video deleted successfully.");
+      const removedTitle = deletingVideo.title;
+      const removedId = deletingVideo.id;
+      setDeletingVideo(null);
+      setVideos((current) => {
+        const next = current.filter((item) => item.id !== removedId);
+        const nextTotalPages = Math.max(1, Math.ceil(next.length / VIDEOS_PER_SLIDE));
+        setVideoPage((page) => Math.min(page, nextTotalPages));
+        return next;
+      });
+      if (editingVideoId === removedId) {
+        clearEditingThumbnail();
+        setEditingVideoId(null);
+      }
+      setVideoActionNotice(`Video "${removedTitle}" berhasil dihapus.`);
+      lastDeleteTriggerRef.current?.focus();
     } catch (cause) {
-      setVideoActionError(cause instanceof Error ? cause.message : "The video could not be deleted.");
+      setDeleteError(cause instanceof Error ? cause.message : "Video gagal dihapus.");
     } finally {
-      setVideoActionBusy(false);
+      setDeleteBusy(false);
     }
   }
 
@@ -448,16 +669,28 @@ export function VideoManager() {
           key={`admin-videos-slide-${safeVideoPage}`}
           className={`slide-stage slide-from-${slideDirection}`}
         >
-        {pagedVideos.map((video) => (
+        {pagedVideos.map((video) => {
+          const currentThumb = resolveVideoThumb(video);
+          return (
           <div className="admin-video-item" key={video.id}>
-            <article className="admin-list-row">
-              <div><h3>{video.title}</h3><p>{folders.find((folder) => folder.id === video.folder_id)?.name ?? "Folder unavailable"}</p></div>
+            <article className="admin-list-row admin-folder-row">
+              <div className="admin-folder-info">
+                <div className="admin-folder-thumb" aria-hidden="true">
+                  {currentThumb ? <img src={currentThumb} alt="" /> : <span>V</span>}
+                </div>
+                <div><h3>{video.title}</h3><p>{folders.find((folder) => folder.id === video.folder_id)?.name ?? "Folder unavailable"}</p></div>
+              </div>
               <div className="admin-row-actions">
                 <span className={video.visibility === "public" ? "status-pill published" : "status-pill private"}>{video.visibility}</span>
                 {video.folder_id && <Link href={`/admin/home/${video.folder_id}`} className="text-link">Open folder</Link>}
-                <button type="button" className="video-admin-action" onClick={() => startEditing(video)} disabled={videoActionBusy}>Edit</button>
-                <button type="button" className="video-admin-action danger" onClick={() => void deleteVideo(video)} disabled={videoActionBusy}>
-                  {videoActionBusy ? "Working…" : "Delete"}
+                <button type="button" className="video-admin-action" onClick={() => startEditing(video)} disabled={videoActionBusy || deleteBusy}>Edit</button>
+                <button
+                  type="button"
+                  className="video-admin-action danger"
+                  onClick={(event) => openDeleteModal(video, event.currentTarget)}
+                  disabled={videoActionBusy || deleteBusy}
+                >
+                  Delete
                 </button>
               </div>
             </article>
@@ -467,6 +700,49 @@ export function VideoManager() {
                 <div className="field"><label htmlFor={`edit-video-title-${video.id}`}>Title</label><input id={`edit-video-title-${video.id}`} required maxLength={180} value={editingTitle} onChange={(event) => setEditingTitle(event.target.value)} /></div>
                 <div className="field"><label htmlFor={`edit-video-description-${video.id}`}>Description</label><textarea id={`edit-video-description-${video.id}`} rows={3} maxLength={5000} value={editingDescription} onChange={(event) => setEditingDescription(event.target.value)} /></div>
                 <div className="field"><label htmlFor={`edit-video-category-${video.id}`}>Category</label><input id={`edit-video-category-${video.id}`} maxLength={80} value={editingCategory} onChange={(event) => setEditingCategory(event.target.value)} /></div>
+                <div className="field">
+                  <label htmlFor={`edit-video-thumbnail-${video.id}`}>Thumbnail (opsional, JPG/PNG/WebP · maks 5 MB)</label>
+                  <div className="video-thumbnail-preview-grid">
+                    <div className="video-thumbnail-preview-card">
+                      <span className="video-thumbnail-preview-label">Thumbnail saat ini</span>
+                      <div className="video-thumbnail-preview-frame">
+                        {currentThumb ? (
+                          <img src={currentThumb} alt={`Thumbnail saat ini untuk ${video.title}`} />
+                        ) : (
+                          <span>Belum ada thumbnail</span>
+                        )}
+                      </div>
+                    </div>
+                    {editingThumbnailPreviewUrl && (
+                      <div className="video-thumbnail-preview-card">
+                        <span className="video-thumbnail-preview-label">Preview thumbnail baru</span>
+                        <div className="video-thumbnail-preview-frame is-new">
+                          <img src={editingThumbnailPreviewUrl} alt={`Preview thumbnail baru untuk ${video.title}`} />
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                  <input
+                    ref={editingThumbnailInputRef}
+                    id={`edit-video-thumbnail-${video.id}`}
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp"
+                    disabled={videoActionBusy}
+                    onChange={handleEditingThumbnailChange}
+                  />
+                  {editingThumbnailError && <div className="notice" role="alert">{editingThumbnailError}</div>}
+                  {editingThumbnailFile && (
+                    <button
+                      type="button"
+                      className="video-admin-action video-thumbnail-reset"
+                      onClick={clearEditingThumbnail}
+                      disabled={videoActionBusy}
+                    >
+                      Batal pilih thumbnail baru
+                    </button>
+                  )}
+                  <p className="field-hint">Biarkan kosong jika tetap ingin memakai thumbnail saat ini.</p>
+                </div>
                 <div className="form-grid">
                   <div className="field">
                     <label>Folder</label>
@@ -497,12 +773,13 @@ export function VideoManager() {
                 </div>
                 <div className="video-edit-actions">
                   <button className="auth-submit" disabled={videoActionBusy}>{videoActionBusy ? "Saving…" : "Save changes"}</button>
-                  <button type="button" className="video-admin-action" onClick={() => setEditingVideoId(null)} disabled={videoActionBusy}>Cancel</button>
+                  <button type="button" className="video-admin-action" onClick={cancelEditing} disabled={videoActionBusy}>Cancel</button>
                 </div>
               </form>
             )}
           </div>
-        ))}
+          );
+        })}
         </div>
         <SlidePager
           currentPage={safeVideoPage}
@@ -510,6 +787,7 @@ export function VideoManager() {
           pageSize={VIDEOS_PER_SLIDE}
           itemLabel="video"
           onPageChange={(nextPage, direction) => {
+            clearEditingThumbnail();
             setEditingVideoId(null);
             setSlideDirection(direction);
             setVideoPage(nextPage);
@@ -517,6 +795,51 @@ export function VideoManager() {
         />
         {!error && videos.length === 0 && <div className="empty-state"><p>No videos have been uploaded.</p></div>}
       </section>
+
+      {deletingVideo && (
+        <div
+          className="admin-modal-backdrop"
+          role="presentation"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) closeDeleteModal();
+          }}
+        >
+          <div
+            className="admin-modal admin-modal-confirm"
+            role="alertdialog"
+            aria-modal="true"
+            aria-labelledby="delete-video-modal-title"
+            aria-describedby="delete-video-modal-description"
+          >
+            <p className="eyebrow">Konfirmasi</p>
+            <h2 id="delete-video-modal-title">Hapus video?</h2>
+            <p id="delete-video-modal-description" className="admin-modal-copy">
+              Video <strong>&ldquo;{deletingVideo.title}&rdquo;</strong> beserta file video dan thumbnail-nya
+              akan dihapus permanen dari penyimpanan. Tindakan ini tidak bisa dibatalkan.
+            </p>
+            {deleteError && <div className="notice" role="alert">{deleteError}</div>}
+            <div className="admin-modal-actions">
+              <button
+                ref={cancelDeleteButtonRef}
+                type="button"
+                className="secondary-button"
+                onClick={closeDeleteModal}
+                disabled={deleteBusy}
+              >
+                Batal
+              </button>
+              <button
+                type="button"
+                className="danger-button"
+                onClick={() => void confirmDeleteVideo()}
+                disabled={deleteBusy}
+              >
+                {deleteBusy ? "Menghapus…" : "Hapus"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
