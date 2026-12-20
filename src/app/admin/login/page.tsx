@@ -26,7 +26,7 @@ export default function AdminLogin() {
       setNotice("This account is not an administrator.");
       return;
     }
-    window.location.href = "/admin";
+    window.location.href = "/admin/home";
   }
 
   return (

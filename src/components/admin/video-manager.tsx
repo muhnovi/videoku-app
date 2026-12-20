@@ -4,12 +4,14 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Check, ChevronDown } from "lucide-react";
 import { createBrowserClient } from "@/lib/supabase/client";
+import { SlidePager } from "@/components/ui/slide-pager";
 
 type Folder = { id: string; name: string };
 type Video = { id: string; title: string; description: string | null; category: string | null; folder_id: string | null; visibility: string; created_at: string };
 type PickerOption = { value: string; label: string; description?: string };
 const MAX_VIDEO_SIZE = 50 * 1024 * 1024;
 const MAX_THUMBNAIL_SIZE = 5 * 1024 * 1024;
+const VIDEOS_PER_SLIDE = 10;
 const VIDEO_TYPES = ["video/mp4", "video/webm", "video/quicktime", "video/x-m4v"];
 const IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"];
 
@@ -94,6 +96,8 @@ export function VideoManager() {
   const categoryPickerRef = useRef<HTMLDetailsElement>(null);
   const [folders, setFolders] = useState<Folder[]>([]);
   const [videos, setVideos] = useState<Video[]>([]);
+  const [videoPage, setVideoPage] = useState(1);
+  const [slideDirection, setSlideDirection] = useState<"next" | "prev">("next");
   const [categoryOptions, setCategoryOptions] = useState<string[]>([]);
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
@@ -120,7 +124,7 @@ export function VideoManager() {
     if (!supabase) return;
     const [folderResult, videoResult, categoryResult] = await Promise.all([
       supabase.from("folders").select("id,name").order("name"),
-      supabase.from("videos").select("id,title,description,category,folder_id,visibility,created_at").order("created_at", { ascending: false }).limit(50),
+      supabase.from("videos").select("id,title,description,category,folder_id,visibility,created_at").order("created_at", { ascending: false }).limit(200),
       supabase.from("videos").select("category").not("category", "is", null).order("category"),
     ]);
     const queryError = folderResult.error ?? videoResult.error ?? categoryResult.error;
@@ -229,6 +233,7 @@ export function VideoManager() {
       setVideoFile(null);
       setThumbnail(null);
       formRef.current?.reset();
+      setVideoPage(1);
       setNotice("Video uploaded successfully.");
       await loadData();
     } catch (cause) {
@@ -340,6 +345,13 @@ export function VideoManager() {
     if (categoryPickerRef.current) categoryPickerRef.current.open = false;
   }
 
+  const totalVideoPages = Math.max(1, Math.ceil(videos.length / VIDEOS_PER_SLIDE));
+  const safeVideoPage = Math.min(videoPage, totalVideoPages);
+  const pagedVideos = videos.slice(
+    (safeVideoPage - 1) * VIDEOS_PER_SLIDE,
+    safeVideoPage * VIDEOS_PER_SLIDE,
+  );
+
   return (
     <div className="admin-workspace">
       <form ref={formRef} className="setup-card admin-form" onSubmit={submit}>
@@ -432,13 +444,17 @@ export function VideoManager() {
         {error && videos.length > 0 && <div className="notice" role="alert">{error}</div>}
         {videoActionError && <div className="notice" role="alert">{videoActionError}</div>}
         {videoActionNotice && <div className="notice success" role="status">{videoActionNotice}</div>}
-        {videos.map((video) => (
+        <div
+          key={`admin-videos-slide-${safeVideoPage}`}
+          className={`slide-stage slide-from-${slideDirection}`}
+        >
+        {pagedVideos.map((video) => (
           <div className="admin-video-item" key={video.id}>
             <article className="admin-list-row">
               <div><h3>{video.title}</h3><p>{folders.find((folder) => folder.id === video.folder_id)?.name ?? "Folder unavailable"}</p></div>
               <div className="admin-row-actions">
-                <span className="status-pill">{video.visibility}</span>
-                {video.folder_id && <Link href={`/folder/${video.folder_id}`} className="text-link">Open folder</Link>}
+                <span className={video.visibility === "public" ? "status-pill published" : "status-pill private"}>{video.visibility}</span>
+                {video.folder_id && <Link href={`/admin/home/${video.folder_id}`} className="text-link">Open folder</Link>}
                 <button type="button" className="video-admin-action" onClick={() => startEditing(video)} disabled={videoActionBusy}>Edit</button>
                 <button type="button" className="video-admin-action danger" onClick={() => void deleteVideo(video)} disabled={videoActionBusy}>
                   {videoActionBusy ? "Working…" : "Delete"}
@@ -487,6 +503,18 @@ export function VideoManager() {
             )}
           </div>
         ))}
+        </div>
+        <SlidePager
+          currentPage={safeVideoPage}
+          totalItems={videos.length}
+          pageSize={VIDEOS_PER_SLIDE}
+          itemLabel="video"
+          onPageChange={(nextPage, direction) => {
+            setEditingVideoId(null);
+            setSlideDirection(direction);
+            setVideoPage(nextPage);
+          }}
+        />
         {!error && videos.length === 0 && <div className="empty-state"><p>No videos have been uploaded.</p></div>}
       </section>
     </div>

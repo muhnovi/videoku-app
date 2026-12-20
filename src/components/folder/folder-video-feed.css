@@ -333,6 +333,72 @@
   white-space: nowrap;
 }
 
+.video-feed-page .story-topbar-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: 0 0 auto;
+  margin-left: auto;
+}
+
+.video-feed-page .story-visibility-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 24px;
+  padding: 0 8px;
+  border-radius: 999px;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  vertical-align: middle;
+}
+
+.video-feed-page .story-visibility-badge.is-public {
+  border: 1px solid rgba(62, 115, 75, 0.25);
+  background: rgba(62, 115, 75, 0.1);
+  color: #355a3e;
+}
+
+.video-feed-page .story-visibility-badge.is-private {
+  border: 1px solid rgba(132, 54, 48, 0.28);
+  background: rgba(132, 54, 48, 0.12);
+  color: #7b302a;
+}
+
+.video-feed-page .story-folder-draft-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: 8px;
+  padding: 3px 8px;
+  border: 1px solid rgba(154, 107, 32, 0.34);
+  border-radius: 999px;
+  background: rgba(154, 107, 32, 0.12);
+  color: #7e5614;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  vertical-align: middle;
+}
+
+.video-feed-page .feed-private-note {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin: 8px 0 0;
+  padding: 4px 9px;
+  border: 1px solid rgba(132, 54, 48, 0.22);
+  border-radius: 999px;
+  background: rgba(132, 54, 48, 0.07);
+  color: #7b302a;
+  font-size: 10px;
+  font-weight: 600;
+}
+
 .video-feed-page .story-count {
   display: inline-flex;
   align-items: center;

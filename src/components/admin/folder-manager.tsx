@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { X } from "lucide-react";
 import { createBrowserClient } from "@/lib/supabase/client";
+import { SlidePager } from "@/components/ui/slide-pager";
 
 type Folder = {
   id: string;
@@ -16,6 +17,7 @@ type Folder = {
 
 const MAX_COVER_SIZE = 5 * 1024 * 1024;
 const IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"];
+const FOLDERS_PER_SLIDE = 5;
 
 function safeFileName(name: string) {
   return name.normalize("NFKD").replace(/[^\w.-]+/g, "-").replace(/^-+|-+$/g, "");
@@ -48,6 +50,8 @@ export function FolderManager() {
   const lastTriggerRef = useRef<HTMLButtonElement | null>(null);
 
   const [folders, setFolders] = useState<Folder[]>([]);
+  const [page, setPage] = useState(1);
+  const [slideDirection, setSlideDirection] = useState<"next" | "prev">("next");
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [cover, setCover] = useState<File | null>(null);
@@ -194,6 +198,7 @@ export function FolderManager() {
       setCover(null);
       setPublished(true);
       formRef.current?.reset();
+      setPage(1);
       setNotice("Folder created successfully.");
       await refreshFolders();
     } catch (cause) {
@@ -341,6 +346,12 @@ export function FolderManager() {
   }
 
   const editingCoverPreview = editingFolder ? resolveCoverUrl(editingFolder.thumbnail_path, supabase) : null;
+  const totalPages = Math.max(1, Math.ceil(folders.length / FOLDERS_PER_SLIDE));
+  const safePage = Math.min(page, totalPages);
+  const pagedFolders = folders.slice(
+    (safePage - 1) * FOLDERS_PER_SLIDE,
+    safePage * FOLDERS_PER_SLIDE,
+  );
 
   return (
     <div className="admin-workspace">
@@ -361,7 +372,11 @@ export function FolderManager() {
         {error && folders.length > 0 && <div className="notice" role="alert">{error}</div>}
         {listError && <div className="notice" role="alert">{listError}</div>}
         {listNotice && <div className="notice success" role="status">{listNotice}</div>}
-        {folders.map((folder) => {
+        <div
+          key={`admin-folders-slide-${safePage}`}
+          className={`slide-stage slide-from-${slideDirection}`}
+        >
+        {pagedFolders.map((folder) => {
           const thumb = resolveCoverUrl(folder.thumbnail_path, supabase);
           return (
             <article className="admin-list-row admin-folder-row" key={folder.id}>
@@ -396,6 +411,17 @@ export function FolderManager() {
             </article>
           );
         })}
+        </div>
+        <SlidePager
+          currentPage={safePage}
+          totalItems={folders.length}
+          pageSize={FOLDERS_PER_SLIDE}
+          itemLabel="folder"
+          onPageChange={(nextPage, direction) => {
+            setSlideDirection(direction);
+            setPage(nextPage);
+          }}
+        />
         {!error && folders.length === 0 && <div className="empty-state"><p>No folders have been created.</p></div>}
       </section>
 

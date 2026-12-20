@@ -7,7 +7,10 @@ import {
   ArrowLeft,
   ChevronDown,
   ChevronUp,
+  EyeOff,
+  Globe,
   Info,
+  Lock,
   Maximize2,
   Pause,
   Play,
@@ -26,7 +29,21 @@ export type FolderVideo = {
   thumbnail_path: string | null;
   duration: number | null;
   category: string | null;
+  visibility?: string | null;
 };
+
+function VideoVisibilityBadge({ visibility }: { visibility?: string | null }) {
+  const isPublic = visibility === "public";
+  return (
+    <span
+      className={`story-visibility-badge${isPublic ? " is-public" : " is-private"}`}
+      title={isPublic ? "Terlihat oleh semua pengguna" : "Hanya terlihat oleh admin"}
+    >
+      {isPublic ? <Globe size={10} aria-hidden="true" /> : <Lock size={10} aria-hidden="true" />}
+      <span>{isPublic ? "Public" : "Private"}</span>
+    </span>
+  );
+}
 
 const DEFAULT_VERTICAL_RATIO = "9 / 16";
 
@@ -231,6 +248,7 @@ type DeckCardProps = {
   active: boolean;
   poster?: string;
   initialSrc?: string;
+  showVisibilityBadges?: boolean;
   onCacheUrl: (videoId: string, url: string) => void;
   onBringToFront: () => void;
   onExpand: (resumeTime: number) => void;
@@ -248,6 +266,7 @@ function DeckVideoCard({
   active,
   poster,
   initialSrc,
+  showVisibilityBadges = false,
   onCacheUrl,
   onBringToFront,
   onExpand,
@@ -457,7 +476,10 @@ function DeckVideoCard({
           </div>
         </div>
         {isFront && (
-          <span className="story-count" aria-label={`Video ${index + 1} of ${total}`}>{formattedIndex}</span>
+          <div className="story-topbar-right">
+            {showVisibilityBadges && <VideoVisibilityBadge visibility={video.visibility} />}
+            <span className="story-count" aria-label={`Video ${index + 1} of ${total}`}>{formattedIndex}</span>
+          </div>
         )}
       </div>
 
@@ -541,7 +563,15 @@ function DeckVideoCard({
             className={`story-details${detailsOpen ? " is-open" : ""}`}
             aria-hidden={!detailsOpen}
           >
-            <p className="eyebrow">{subtitle}{totalTime ? ` · ${formatTime(totalTime)}` : ""}</p>
+            <p className="eyebrow">
+              {subtitle}{totalTime ? ` · ${formatTime(totalTime)}` : ""}
+              {showVisibilityBadges && (
+                <>
+                  {" "}
+                  <VideoVisibilityBadge visibility={video.visibility} />
+                </>
+              )}
+            </p>
             <h2 title={video.title}>{video.title}</h2>
             {video.description ? <p>{video.description}</p> : <p>No description provided for this video.</p>}
           </div>
@@ -580,6 +610,7 @@ type FullscreenSlideProps = {
   poster?: string;
   initialSrc?: string;
   initialTime?: number;
+  showVisibilityBadges?: boolean;
   hasPrevious: boolean;
   hasNext: boolean;
   onCacheUrl: (videoId: string, url: string) => void;
@@ -595,6 +626,7 @@ function FullscreenVideoSlide({
   poster,
   initialSrc,
   initialTime = 0,
+  showVisibilityBadges = false,
   hasPrevious,
   hasNext,
   onCacheUrl,
@@ -853,6 +885,7 @@ function FullscreenVideoSlide({
             <span className="story-card-subtitle">
               {subtitle}
               {video.duration ? ` · ${formatTime(video.duration)}` : ""}
+              {showVisibilityBadges && video.visibility !== "public" ? " · Private" : ""}
             </span>
           </div>
         </div>
@@ -892,7 +925,15 @@ function FullscreenVideoSlide({
         className={`story-details${detailsOpen ? " is-open" : ""}`}
         aria-hidden={!detailsOpen}
       >
-        <p className="eyebrow">{subtitle}{totalTime ? ` · ${formatTime(totalTime)}` : ""}</p>
+        <p className="eyebrow">
+          {subtitle}{totalTime ? ` · ${formatTime(totalTime)}` : ""}
+          {showVisibilityBadges && (
+            <>
+              {" "}
+              <VideoVisibilityBadge visibility={video.visibility} />
+            </>
+          )}
+        </p>
         <h2 title={video.title}>{video.title}</h2>
         {video.description ? <p>{video.description}</p> : <p>No description provided for this video.</p>}
       </div>
@@ -946,6 +987,7 @@ type FullscreenFeedProps = {
   initialIndex: number;
   initialTime: number;
   activeIndex: number;
+  showVisibilityBadges?: boolean;
   getCachedUrl: (videoId: string) => string | undefined;
   onCacheUrl: (videoId: string, url: string) => void;
   onActiveIndexChange: (index: number) => void;
@@ -958,6 +1000,7 @@ function FullscreenVideoFeed({
   initialIndex,
   initialTime,
   activeIndex,
+  showVisibilityBadges = false,
   getCachedUrl,
   onCacheUrl,
   onActiveIndexChange,
@@ -1047,6 +1090,7 @@ function FullscreenVideoFeed({
               poster={poster}
               initialSrc={getCachedUrl(video.id)}
               initialTime={index === initialIndex ? initialTime : 0}
+              showVisibilityBadges={showVisibilityBadges}
               hasPrevious={index > 0}
               hasNext={index < videos.length - 1}
               onCacheUrl={onCacheUrl}
@@ -1066,11 +1110,21 @@ export function FolderVideoFeed({
   folderName,
   folderDescription,
   videos,
+  backHref = "/",
+  backLabel = "All folders",
+  routePath,
+  folderIsPublished,
+  showVisibilityBadges = false,
 }: {
   folderId: string;
   folderName: string;
   folderDescription: string | null;
   videos: FolderVideo[];
+  backHref?: string;
+  backLabel?: string;
+  routePath?: string;
+  folderIsPublished?: boolean;
+  showVisibilityBadges?: boolean;
 }) {
   const supabase = useMemo(() => createBrowserClient(), []);
   const pathname = usePathname();
@@ -1078,7 +1132,10 @@ export function FolderVideoFeed({
   const [activeIndex, setActiveIndex] = useState(0);
   const [expanded, setExpanded] = useState(false);
   const [expandInitial, setExpandInitial] = useState<{ index: number; time: number }>({ index: 0, time: 0 });
-  const feedIsCurrent = pathname === `/folder/${folderId}`;
+  const feedIsCurrent = pathname === (routePath ?? `/folder/${folderId}`);
+  const privateCount = showVisibilityBadges
+    ? videos.filter((video) => video.visibility !== "public").length
+    : 0;
   const clampedActiveIndex = Math.min(Math.max(activeIndex, 0), Math.max(videos.length - 1, 0));
   const peekCount = Math.min(3, Math.max(0, videos.length - 1 - clampedActiveIndex));
 
@@ -1112,16 +1169,30 @@ export function FolderVideoFeed({
   return (
     <section className="video-feed-page">
       <aside className="feed-info-panel">
-        <Link href="/" className="feed-back-link"><ArrowLeft size={16} /> All folders</Link>
+        <Link href={backHref} className="feed-back-link"><ArrowLeft size={16} /> {backLabel}</Link>
         <div className="feed-header-row">
           <div className="feed-total-badge" aria-label={`${videos.length} videos in this folder`}>
             <strong>{videos.length}</strong>
             <span>{videos.length === 1 ? "Saved\nVideo" : "Saved\nVideos"}</span>
           </div>
           <div className="feed-header-copy">
-            <p className="eyebrow">Now watching</p>
+            <p className="eyebrow">
+              {showVisibilityBadges ? "Mode Admin · Now watching" : "Now watching"}
+              {folderIsPublished === false && (
+                <span className="story-folder-draft-pill">
+                  <EyeOff size={10} aria-hidden="true" />
+                  Draft
+                </span>
+              )}
+            </p>
             <h1>{folderName}</h1>
             {folderDescription && <p className="page-lead">{folderDescription}</p>}
+            {privateCount > 0 && (
+              <p className="feed-private-note">
+                <Lock size={11} aria-hidden="true" />
+                {privateCount} private · hanya terlihat admin
+              </p>
+            )}
           </div>
         </div>
       </aside>
@@ -1157,6 +1228,7 @@ export function FolderVideoFeed({
                 active={active}
                 poster={poster}
                 initialSrc={getCachedUrl(video.id)}
+                showVisibilityBadges={showVisibilityBadges}
                 onCacheUrl={cacheUrl}
                 hasPrevious={index > 0}
                 hasNext={index < videos.length - 1}
@@ -1181,6 +1253,7 @@ export function FolderVideoFeed({
           initialIndex={expandInitial.index}
           initialTime={expandInitial.time}
           activeIndex={clampedActiveIndex}
+          showVisibilityBadges={showVisibilityBadges}
           getCachedUrl={getCachedUrl}
           onCacheUrl={cacheUrl}
           onActiveIndexChange={setActiveIndex}

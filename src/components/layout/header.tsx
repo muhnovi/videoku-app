@@ -57,8 +57,9 @@ export function Header() {
   }, [supabase]);
 
   const isLoggedIn = authRole !== null;
+  const brandHref = authRole === "admin" ? "/admin/home" : "/";
   const mobileItems = [
-    { href: "/", label: "Home", icon: Home },
+    { href: authRole === "admin" ? "/admin/home" : "/", label: "Home", icon: Home },
     ...(authRole === "admin"
       ? [
           { href: "/admin", label: "Admin", icon: LayoutDashboard },
@@ -78,6 +79,14 @@ export function Header() {
 
   function isHrefActive(href: string) {
     if (href === "/") return pathname === "/";
+    if (href === "/admin/home") return pathname.startsWith("/admin/home");
+    if (href === "/admin") {
+      return (
+        pathname === "/admin" ||
+        pathname.startsWith("/admin/videos") ||
+        pathname.startsWith("/admin/folders")
+      );
+    }
     return pathname.startsWith(href);
   }
 
@@ -95,8 +104,17 @@ export function Header() {
 
   return (
     <header className="site-header">
-      <Link href="/" className="brand"><span>V</span>videoku</Link>
-      <nav><Link href="/">Home</Link></nav>
+      <Link href={brandHref} className="brand"><span>V</span>videoku</Link>
+      <nav>
+        {authRole === "admin" ? (
+          <>
+            <Link href="/admin/home" className={isHrefActive("/admin/home") ? "is-active" : undefined}>Admin Home</Link>
+            <Link href="/" className={isHrefActive("/") ? "is-active" : undefined}>Versi Publik</Link>
+          </>
+        ) : (
+          <Link href="/" className={isHrefActive("/") ? "is-active" : undefined}>Home</Link>
+        )}
+      </nav>
       <div className="header-actions">
         {!authChecked
           ? <span className="auth-action-pending" aria-label="Checking account" />
