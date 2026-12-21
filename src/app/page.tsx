@@ -10,7 +10,7 @@ export default function Home() {
         <div>
           <p className="eyebrow home-library-name">
             <span className="home-library-spark" aria-hidden="true" />
-            Library Muhammad Noviyanto
+            Pustaka Muhammad Noviyanto
           </p>
             <h1 className="page-title">Pilih folder</h1>
             <p className="page-lead">Buka koleksi untuk menonton videonya.</p>

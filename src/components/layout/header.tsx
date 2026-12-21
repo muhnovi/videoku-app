@@ -117,7 +117,7 @@ export function Header() {
       <div className="header-actions">
         <HeaderSearch authRole={authRole} />
         {!authChecked
-          ? <span className="auth-action-pending" aria-label="Checking account" />
+          ? <span className="auth-action-pending" aria-label="Memeriksa akun" />
           : isLoggedIn
             ? <>
                 <Link href={authRole === "admin" ? "/admin" : "/profile"} className="login-button">{authRole === "admin" ? "Dasbor admin" : "Profil saya"}</Link>
@@ -125,7 +125,7 @@ export function Header() {
               </>
             : null}
       </div>
-      <nav className={`mobile-nav${mobileItems.length === 1 ? " single-item" : ""}`} aria-label="Mobile navigation">
+      <nav className={`mobile-nav${mobileItems.length === 1 ? " single-item" : ""}`} aria-label="Navigasi seluler">
         <span
           className="mobile-nav-indicator"
           aria-hidden="true"

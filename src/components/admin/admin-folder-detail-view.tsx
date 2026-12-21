@@ -142,7 +142,7 @@ export function AdminFolderDetailView({
         folderDescription={folder.description}
         videos={videos}
         backHref="/admin/home"
-        backLabel="All folders (Admin)"
+        backLabel="Semua folder (Admin)"
         routePath={`/admin/home/${folder.id}`}
         folderIsPublished={folder.is_published}
         showVisibilityBadges
@@ -163,7 +163,7 @@ export function AdminFolderDetailView({
         {!folder.is_published && (
           <span className="status-pill draft admin-inline-pill" style={{ marginTop: 24 }}>
             <EyeOff size={11} aria-hidden="true" />
-            Draft
+            Draf
           </span>
         )}
       </div>

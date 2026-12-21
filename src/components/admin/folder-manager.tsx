@@ -433,7 +433,7 @@ export function FolderManager() {
               onClick={() => setCompletionStatus("ongoing")}
               disabled={migrationMissing}
             >
-              <Clock size={14} aria-hidden="true" /> Ongoing
+              <Clock size={14} aria-hidden="true" /> Berjalan
             </button>
             <button
               type="button"
@@ -443,11 +443,11 @@ export function FolderManager() {
               onClick={() => setCompletionStatus("complete")}
               disabled={migrationMissing}
             >
-              <CheckCircle2 size={14} aria-hidden="true" /> Complete
+              <CheckCircle2 size={14} aria-hidden="true" /> Lengkap
             </button>
           </div>
         </div>
-        <label className="check-field"><input type="checkbox" checked={published} onChange={(event) => setPublished(event.target.checked)} /> Publish this folder</label>
+        <label className="check-field"><input type="checkbox" checked={published} onChange={(event) => setPublished(event.target.checked)} /> Publikasikan folder ini</label>
         <button className="auth-submit" disabled={busy}>{busy ? "Creating folder…" : "Create folder"}</button>
       </form>
 
@@ -455,7 +455,7 @@ export function FolderManager() {
         <div className="section-heading"><div><p className="eyebrow">Library</p><h2>Folders</h2></div></div>
         {migrationMissing && (
           <div className="notice" role="status">
-            Kolom <code>completion_status</code> belum ada di database. Jalankan migrasi <code>supabase/migrations/005_folder_completion_status.sql</code> di Supabase SQL Editor untuk mengaktifkan penyimpanan status Complete/Ongoing.
+            Kolom <code>completion_status</code> belum ada di database. Jalankan migrasi <code>supabase/migrations/005_folder_completion_status.sql</code> di Supabase SQL Editor untuk mengaktifkan penyimpanan status Lengkap/Berjalan.
           </div>
         )}
         {folders.length > 0 && (
@@ -478,7 +478,7 @@ export function FolderManager() {
                 className={`admin-filter-tab${statusFilter === "complete" ? " is-active" : ""}`}
                 onClick={() => selectStatusFilter("complete")}
               >
-                <span className="admin-filter-tab-text">Complete</span>
+                <span className="admin-filter-tab-text">Lengkap</span>
                 <span className="admin-filter-tab-count">{completeCount}</span>
               </button>
               <button
@@ -488,7 +488,7 @@ export function FolderManager() {
                 className={`admin-filter-tab${statusFilter === "ongoing" ? " is-active" : ""}`}
                 onClick={() => selectStatusFilter("ongoing")}
               >
-                <span className="admin-filter-tab-text">Ongoing</span>
+                <span className="admin-filter-tab-text">Berjalan</span>
                 <span className="admin-filter-tab-count">{ongoingCount}</span>
               </button>
             </div>
@@ -521,7 +521,7 @@ export function FolderManager() {
                   {getCompletionStatusLabel(folder.completion_status)}
                 </span>
                 <span className={folder.is_published ? "status-pill published" : "status-pill"}>
-                  {folder.is_published ? "Published" : "Draft"}
+                  {folder.is_published ? "Dipublikasikan" : "Draf"}
                 </span>
                 <button
                   type="button"
@@ -652,7 +652,7 @@ export function FolderManager() {
                     onClick={() => setEditCompletionStatus("ongoing")}
                     disabled={editBusy || migrationMissing}
                   >
-                    <Clock size={14} aria-hidden="true" /> Ongoing
+                    <Clock size={14} aria-hidden="true" /> Berjalan
                   </button>
                   <button
                     type="button"
@@ -662,7 +662,7 @@ export function FolderManager() {
                     onClick={() => setEditCompletionStatus("complete")}
                     disabled={editBusy || migrationMissing}
                   >
-                    <CheckCircle2 size={14} aria-hidden="true" /> Complete
+                    <CheckCircle2 size={14} aria-hidden="true" /> Lengkap
                   </button>
                 </div>
               </div>
@@ -672,7 +672,7 @@ export function FolderManager() {
                   checked={editPublished}
                   onChange={(event) => setEditPublished(event.target.checked)}
                 />
-                Published (tampil di halaman publik)
+                Dipublikasikan (tampil di halaman publik)
               </label>
               <div className="admin-modal-actions">
                 <button

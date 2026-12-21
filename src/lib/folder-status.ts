@@ -5,7 +5,7 @@ export function normalizeCompletionStatus(value: unknown): FolderCompletionStatu
 }
 
 export function getCompletionStatusLabel(status: FolderCompletionStatus): string {
-  return status === "complete" ? "Complete" : "Ongoing";
+  return status === "complete" ? "Lengkap" : "Berjalan";
 }
 
 export function isMissingCompletionStatusColumn(

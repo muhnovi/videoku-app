@@ -276,11 +276,11 @@ button, input { font: inherit; }
 .home-folders .folder-cover { height: 100%; min-height: 210px; aspect-ratio: auto; }
 .home-folders .folder-card-copy { align-self: center; padding: 28px 34px; }
 .video-feed-page { max-width: 1240px; min-height: calc(100vh - 82px); margin: 0 auto; padding: 38px 28px 72px; display: grid; grid-template-columns: minmax(0,1fr) minmax(320px,440px); align-items: center; gap: clamp(32px,7vw,100px); }
-.feed-info-panel { max-width: 500px; }
+.feed-info-panel { width: 100%; max-width: 500px; min-width: 0; }
 .feed-back-link { display: inline-flex; align-items: center; gap: 8px; margin-bottom: 60px; color: var(--muted); font-size: 13px; transition: color .2s, transform .2s; }
 .feed-back-link:hover { color: var(--ink); transform: translateX(-3px); }
-.feed-info-panel h1 { margin: 0; overflow-wrap: anywhere; white-space: normal; font: 600 clamp(52px,6vw,88px)/.98 var(--font-cormorant),serif; letter-spacing: -.04em; }
-.feed-info-panel .page-lead { max-width: 400px; margin-top: 22px; overflow-wrap: anywhere; white-space: normal; line-height: 1.75; }
+.feed-info-panel h1 { width: 100%; margin: 0; overflow: visible; overflow-wrap: anywhere; word-break: normal; white-space: normal; text-overflow: clip; font: 600 clamp(48px,5.5vw,82px)/1.02 var(--font-cormorant),serif; letter-spacing: -.04em; }
+.feed-info-panel .page-lead { width: 100%; max-width: 500px; margin-top: 22px; overflow: visible; overflow-wrap: anywhere; word-break: normal; white-space: normal; text-overflow: clip; line-height: 1.75; }
 .feed-progress { display: flex; align-items: center; gap: 12px; max-width: 270px; margin-top: 42px; color: var(--muted); font-size: 11px; }
 .feed-progress i { flex: 1; height: 1px; background: var(--line); }
 .story-scroll { width: 100%; height: min(78vh,780px); min-height: 520px; overflow-y: auto; overscroll-behavior: contain; scroll-snap-type: y mandatory; scrollbar-width: none; background: transparent; }

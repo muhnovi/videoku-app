@@ -651,8 +651,8 @@ export function VideoManager() {
             value={visibility}
             placeholder="Select visibility"
             options={[
-              { value: "public", label: "Public", description: "Visible to everyone" },
-              { value: "private", label: "Private", description: "Admins only" },
+              { value: "public", label: "Publik", description: "Terlihat oleh semua orang" },
+              { value: "private", label: "Privat", description: "Hanya admin" },
             ]}
             onChange={(value) => setVisibility(value as "public" | "private")}
           />
@@ -764,8 +764,8 @@ export function VideoManager() {
                       value={editingVisibility}
                       placeholder="Select visibility"
                       options={[
-                        { value: "public", label: "Public" },
-                        { value: "private", label: "Private" },
+                        { value: "public", label: "Publik" },
+                        { value: "private", label: "Privat" },
                       ]}
                       onChange={setEditingVisibility}
                     />

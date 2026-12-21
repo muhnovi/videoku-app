@@ -12,7 +12,7 @@ export default function LoginPage() {
   async function submit(e: React.FormEvent) {
     e.preventDefault(); setLoading(true); setNotice("");
     const supabase=createBrowserClient();
-    if (!supabase) { setNotice("Supabase is not configured. Complete .env.local setup first."); setLoading(false); return; }
+    if (!supabase) { setNotice("Supabase belum dikonfigurasi. Selesaikan penyiapan .env.local terlebih dahulu."); setLoading(false); return; }
     const { error }=await supabase.auth.signInWithPassword({email,password});
     if (error) setNotice(error.message);
     else window.location.href="/profile";

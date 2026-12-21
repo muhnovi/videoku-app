@@ -2,9 +2,9 @@ import type { MetadataRoute } from "next";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "Videoku — Save, Study, Share",
+    name: "Videoku — Simpan, Belajar, Bagikan",
     short_name: "Videoku",
-    description: "A premium video library for lessons, creators, and private collections.",
+    description: "Perpustakaan video premium untuk pembelajaran, kreator, dan koleksi pribadi.",
     start_url: "/",
     scope: "/",
     display: "standalone",

@@ -56,7 +56,7 @@ export function AdminFolderLibrary() {
 
     async function loadFolders() {
       if (!supabase) {
-        setError("Supabase is not configured. Complete the setup guide first.");
+        setError("Supabase belum dikonfigurasi. Selesaikan panduan penyiapan terlebih dahulu.");
         setLoading(false);
         return;
       }
@@ -235,7 +235,7 @@ export function AdminFolderLibrary() {
                 className={`admin-filter-tab${filter === "published" ? " is-active" : ""}`}
                 onClick={() => selectFilter("published")}
               >
-                <span className="admin-filter-tab-text">Published</span>
+                <span className="admin-filter-tab-text">Dipublikasikan</span>
                 <span className="admin-filter-tab-count">{publishedCount}</span>
               </button>
               <button
@@ -245,7 +245,7 @@ export function AdminFolderLibrary() {
                 className={`admin-filter-tab${filter === "draft" ? " is-active" : ""}`}
                 onClick={() => selectFilter("draft")}
               >
-                <span className="admin-filter-tab-text">Draft</span>
+                <span className="admin-filter-tab-text">Draf</span>
                 <span className="admin-filter-tab-count">{draftCount}</span>
               </button>
             </div>
@@ -277,7 +277,7 @@ export function AdminFolderLibrary() {
                 className={`admin-filter-tab${completionFilter === "complete" ? " is-active" : ""}`}
                 onClick={() => selectCompletionFilter("complete")}
               >
-                <span className="admin-filter-tab-text">Complete</span>
+                <span className="admin-filter-tab-text">Lengkap</span>
                 <span className="admin-filter-tab-count">{completeCount}</span>
               </button>
               <button
@@ -287,7 +287,7 @@ export function AdminFolderLibrary() {
                 className={`admin-filter-tab${completionFilter === "ongoing" ? " is-active" : ""}`}
                 onClick={() => selectCompletionFilter("ongoing")}
               >
-                <span className="admin-filter-tab-text">Ongoing</span>
+                <span className="admin-filter-tab-text">Berjalan</span>
                 <span className="admin-filter-tab-count">{ongoingCount}</span>
               </button>
             </div>
@@ -309,7 +309,7 @@ export function AdminFolderLibrary() {
             {completionFilter !== "all"
               ? `Tidak ada folder berstatus ${getCompletionStatusLabel(completionFilter)} pada filter ini.`
               : filter === "draft"
-                ? "Semua folder saat ini berstatus Published."
+                ? "Semua folder saat ini berstatus dipublikasikan."
                 : "Belum ada folder yang dipublikasikan."}
           </p>
         </div>
@@ -361,7 +361,7 @@ export function AdminFolderLibrary() {
                         ) : (
                           <EyeOff size={11} aria-hidden="true" />
                         )}
-                        {folder.is_published ? "Published" : "Draft"}
+                        {folder.is_published ? "Dipublikasikan" : "Draf"}
                       </span>
                       <span className="folder-video-count">
                         {stats.total} video

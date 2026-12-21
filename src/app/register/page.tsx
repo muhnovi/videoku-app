@@ -12,7 +12,7 @@ export default function RegisterPage() {
     if(password!==confirm){setNotice("Passwords do not match.");return;}
     setLoading(true);
     const supabase=createBrowserClient();
-    if(!supabase){setNotice("Supabase is not configured. Complete .env.local setup first.");setLoading(false);return;}
+    if(!supabase){setNotice("Supabase belum dikonfigurasi. Selesaikan penyiapan .env.local terlebih dahulu.");setLoading(false);return;}
     const {error}=await supabase.auth.signUp({email,password,options:{data:{full_name:fullName}}});
     setNotice(error?.message ?? "Check your email to confirm your account.");
     setLoading(false);

@@ -222,7 +222,7 @@ function WaveformControls({
           max={totalTime || 1}
           step={0.1}
           value={Math.min(currentTime, totalTime || 1)}
-          aria-label="Video progress"
+          aria-label="Kemajuan video"
           onPointerDown={onScrubStart}
           onPointerUp={onScrubEnd}
           onPointerCancel={onScrubEnd}
@@ -254,7 +254,7 @@ function WaveformControls({
             <button
               type="button"
               onClick={onToggleMute}
-              aria-label={muted ? "Unmute video" : "Mute video"}
+              aria-label={muted ? "Nyalakan suara video" : "Bisukan video"}
             >
               {muted ? <VolumeX size={17} /> : <Volume2 size={17} />}
             </button>
@@ -262,7 +262,7 @@ function WaveformControls({
             <button
               type="button"
               onClick={onExpand}
-              aria-label="Expand video fullscreen"
+              aria-label="Perluas video ke layar penuh"
             >
               <Maximize2 size={16} />
             </button>
@@ -273,7 +273,7 @@ function WaveformControls({
             onClick={onToggleDetails}
             aria-expanded={detailsOpen}
             aria-controls={`video-details-${fullscreen ? "full-" : ""}${video.id}`}
-            aria-label={detailsOpen ? "Hide video details" : "Show video details"}
+            aria-label={detailsOpen ? "Sembunyikan detail video" : "Tampilkan detail video"}
           >
             {detailsOpen ? <X size={17} /> : <Info size={17} />}
           </button>
@@ -285,6 +285,7 @@ function WaveformControls({
 
 type DeckCardProps = {
   video: FolderVideo;
+  folderName: string;
   index: number;
   total: number;
   stackOffset: number;
@@ -305,6 +306,7 @@ type DeckCardProps = {
 
 function DeckVideoCard({
   video,
+  folderName,
   index,
   total,
   stackOffset,
@@ -505,7 +507,7 @@ function DeckVideoCard({
         : Math.max(1, 40 - stackOffset * 10);
 
   const totalTime = duration || video.duration || 0;
-  const subtitle = video.category ?? "Video";
+  const subtitle = [folderName, video.category ?? "Video"].filter(Boolean).join(" · ");
   const monogram = (video.category || video.title || "V").trim().charAt(0).toUpperCase();
   const formattedIndex = `${String(index + 1).padStart(2, "0")} / ${String(total).padStart(2, "0")}`;
 
@@ -528,7 +530,7 @@ function DeckVideoCard({
           type="button"
           className="story-peek-hit"
           onClick={onBringToFront}
-          aria-label={`Show video ${index + 1}: ${video.title}`}
+          aria-label={`Tampilkan video ${index + 1}: ${video.title}`}
         />
       )}
 
@@ -558,7 +560,7 @@ function DeckVideoCard({
         {isFront && (
           <div className="story-topbar-right">
             {showVisibilityBadges && <VideoVisibilityBadge visibility={video.visibility} />}
-            <span className="story-count" aria-label={`Video ${index + 1} of ${total}`}>{formattedIndex}</span>
+            <span className="story-count" aria-label={`Video ${index + 1} dari ${total}`}>{formattedIndex}</span>
           </div>
         )}
       </div>
@@ -709,6 +711,7 @@ function DeckVideoCard({
 
 type FullscreenSlideProps = {
   video: FolderVideo;
+  folderName: string;
   index: number;
   active: boolean;
   poster?: string;
@@ -726,6 +729,7 @@ type FullscreenSlideProps = {
 
 function FullscreenVideoSlide({
   video,
+  folderName,
   index,
   active,
   poster,
@@ -925,7 +929,7 @@ function FullscreenVideoSlide({
 
   const totalTime = duration || video.duration || 0;
   const ambientProgress = totalTime ? Math.min(100, (currentTime / totalTime) * 100) : 0;
-  const subtitle = video.category ?? "Video";
+  const subtitle = [folderName, video.category ?? "Video"].filter(Boolean).join(" · ");
   const monogram = (video.category || video.title || "V").trim().charAt(0).toUpperCase();
 
   return (
@@ -1031,7 +1035,7 @@ function FullscreenVideoSlide({
           type="button"
           className="story-collapse"
           onClick={onCollapse}
-          aria-label="Collapse video"
+          aria-label="Kecilkan video"
         >
           <ChevronDown size={22} />
         </button>
@@ -1213,7 +1217,7 @@ function FullscreenVideoFeed({
       ref={scrollerRef}
       role="dialog"
       aria-modal="true"
-      aria-label={`${folderName} fullscreen videos`}
+      aria-label={`Video layar penuh ${folderName}`}
     >
       {videos.map((video, index) => {
         const poster = resolvePosterUrl(video.id, video.thumbnail_path, supabase);
@@ -1226,6 +1230,7 @@ function FullscreenVideoFeed({
           >
             <FullscreenVideoSlide
               video={video}
+              folderName={folderName}
               index={index}
               active={activeIndex === index}
               poster={poster}
@@ -1363,7 +1368,7 @@ export function FolderVideoFeed({
       <aside className="feed-info-panel">
         <Link href={backHref} className="feed-back-link"><ArrowLeft size={16} /> {backLabel}</Link>
         <div className="feed-header-row">
-          <div className="feed-total-badge" aria-label={`${videos.length} videos in this folder`}>
+          <div className="feed-total-badge" aria-label={`${videos.length} video dalam folder ini`}>
             <strong>{videos.length}</strong>
             <span>{videos.length === 1 ? "Video\nTersimpan" : "Video\nTersimpan"}</span>
           </div>
@@ -1386,7 +1391,7 @@ export function FolderVideoFeed({
             {privateCount > 0 && (
               <p className="feed-private-note">
                 <Lock size={11} aria-hidden="true" />
-                {privateCount} private · hanya terlihat admin
+                {privateCount} privat · hanya terlihat admin
               </p>
             )}
           </div>
@@ -1396,7 +1401,7 @@ export function FolderVideoFeed({
       <div
         className="story-deck-stage"
         data-peek-count={peekCount}
-        aria-label={`${folderName} stacked video deck`}
+        aria-label={`Tumpukan video folder ${folderName}`}
       >
         {peekCount === 0 && clampedActiveIndex > 0 && !expanded && (
           <button
@@ -1418,6 +1423,7 @@ export function FolderVideoFeed({
               <DeckVideoCard
                 key={`${video.id}-${feedIsCurrent}`}
                 video={video}
+                folderName={folderName}
                 index={index}
                 total={videos.length}
                 stackOffset={stackOffset}

@@ -78,7 +78,7 @@ export function CryptoDonationBanner() {
             <div className="crypto-donate-header">
               <div className="crypto-donate-heading-copy">
                 <p className="crypto-donate-eyebrow">
-                  Support Creator · Crypto
+                  Dukung Kreator · Crypto
                 </p>
                 <h2 id="crypto-donate-title">Dukung karya video ini</h2>
                 <p className="crypto-donate-lead">

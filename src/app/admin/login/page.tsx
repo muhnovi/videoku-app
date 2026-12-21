@@ -12,18 +12,18 @@ export default function AdminLogin() {
     event.preventDefault();
     const supabase = createBrowserClient();
     if (!supabase) {
-      setNotice("Supabase is not configured.");
+      setNotice("Supabase belum dikonfigurasi.");
       return;
     }
     const { data, error } = await supabase.auth.signInWithPassword({ email, password });
     if (error) {
-      setNotice(error.message);
+      setNotice("Email atau kata sandi salah.");
       return;
     }
     const profile = await supabase.from("profiles").select("role").eq("id", data.user.id).single();
     if (profile.data?.role !== "admin") {
       await supabase.auth.signOut();
-      setNotice("This account is not an administrator.");
+      setNotice("Akun ini bukan akun administrator.");
       return;
     }
     window.location.href = "/admin/home";
@@ -32,11 +32,11 @@ export default function AdminLogin() {
   return (
     <section className="auth-layout">
       <form className="auth-card" onSubmit={submit}>
-        <p className="eyebrow">Secure access</p>
-        <h1>Admin login</h1>
+        <p className="eyebrow">Akses aman</p>
+        <h1>Masuk admin</h1>
         {notice && <div className="notice" role="alert">{notice}</div>}
         <div className="field">
-          <label htmlFor="admin-email">Admin email</label>
+          <label htmlFor="admin-email">Email admin</label>
           <input
             id="admin-email"
             type="email"
@@ -47,7 +47,7 @@ export default function AdminLogin() {
           />
         </div>
         <div className="field">
-          <label htmlFor="admin-password">Password</label>
+          <label htmlFor="admin-password">Kata sandi</label>
           <input
             id="admin-password"
             type="password"
@@ -57,7 +57,7 @@ export default function AdminLogin() {
             onChange={(event) => setPassword(event.target.value)}
           />
         </div>
-        <button className="auth-submit">Sign in securely</button>
+        <button className="auth-submit">Masuk dengan aman</button>
       </form>
     </section>
   );

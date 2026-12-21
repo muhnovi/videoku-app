@@ -16,8 +16,8 @@ const cormorant = Cormorant_Garamond({
 });
 
 export const metadata: Metadata = {
-  title: "Videoku — Save, Study, Share",
-  description: "A premium video library for lessons, creators, and private collections.",
+  title: "Videoku — Simpan, Belajar, Bagikan",
+  description: "Perpustakaan video premium untuk pembelajaran, kreator, dan koleksi pribadi.",
   applicationName: "Videoku",
   appleWebApp: {
     capable: true,
