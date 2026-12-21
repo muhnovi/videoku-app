@@ -103,6 +103,39 @@ async function fetchPlaybackUrl(videoId: string): Promise<string> {
   return result.url;
 }
 
+async function sha256(value: string): Promise<string> {
+  const bytes = new TextEncoder().encode(value);
+  const digest = await crypto.subtle.digest("SHA-256", bytes);
+  return Array.from(new Uint8Array(digest), (byte) =>
+    byte.toString(16).padStart(2, "0"),
+  ).join("");
+}
+
+async function getStableViewerKey(): Promise<string> {
+  let viewerId = "";
+  try {
+    viewerId = window.localStorage.getItem("viewer_id") ?? "";
+    if (!viewerId) {
+      viewerId = crypto.randomUUID();
+      window.localStorage.setItem("viewer_id", viewerId);
+    }
+  } catch {
+    viewerId = crypto.randomUUID();
+  }
+
+  const screenWidth = window.screen?.width ?? 0;
+  const screenHeight = window.screen?.height ?? 0;
+  const fingerprint = [
+    navigator.userAgent,
+    navigator.language,
+    Intl.DateTimeFormat().resolvedOptions().timeZone,
+    `${screenWidth}x${screenHeight}`,
+    navigator.platform,
+  ].join("|");
+
+  return sha256(`${fingerprint}|${viewerId}`);
+}
+
 type WaveformControlsProps = {
   video: FolderVideo;
   currentTime: number;
@@ -258,6 +291,7 @@ type DeckCardProps = {
   displayViewCount?: number;
   showVisibilityBadges?: boolean;
   onCacheUrl: (videoId: string, url: string) => void;
+  onQualifiedPlay: (videoId: string) => void;
   onBringToFront: () => void;
   onExpand: (resumeTime: number) => void;
   onPrevious: () => void;
@@ -277,6 +311,7 @@ function DeckVideoCard({
   displayViewCount,
   showVisibilityBadges = false,
   onCacheUrl,
+  onQualifiedPlay,
   onBringToFront,
   onExpand,
   onPrevious,
@@ -288,6 +323,8 @@ function DeckVideoCard({
   const pointerStart = useRef<{ x: number; y: number } | null>(null);
   const pinchStart = useRef<number | null>(null);
   const pinchTriggered = useRef(false);
+  const playTimerRef = useRef<number | null>(null);
+  const playQualifiedRef = useRef(false);
   const [src, setSrc] = useState(initialSrc ?? "");
   const [error, setError] = useState("");
   const [loadingSource, setLoadingSource] = useState(false);
@@ -345,6 +382,27 @@ function DeckVideoCard({
     element.pause();
     return undefined;
   }, [active, requestedPlay, src]);
+
+  useEffect(() => {
+    if (active) return;
+    if (playTimerRef.current !== null) window.clearTimeout(playTimerRef.current);
+    playTimerRef.current = null;
+  }, [active]);
+
+  function startQualifiedPlayTimer() {
+    if (playQualifiedRef.current) return;
+    if (playTimerRef.current !== null) window.clearTimeout(playTimerRef.current);
+    playTimerRef.current = window.setTimeout(() => {
+      playTimerRef.current = null;
+      playQualifiedRef.current = true;
+      onQualifiedPlay(video.id);
+    }, 3000);
+  }
+
+  function stopQualifiedPlayTimer() {
+    if (playTimerRef.current !== null) window.clearTimeout(playTimerRef.current);
+    playTimerRef.current = null;
+  }
 
   async function togglePlayback() {
     setError("");
@@ -531,8 +589,14 @@ function DeckVideoCard({
                   }
                 }}
                 onTimeUpdate={() => setCurrentTime(videoRef.current?.currentTime ?? 0)}
-                onPlay={() => setPlaying(true)}
-                onPause={() => setPlaying(false)}
+                onPlay={() => {
+                  setPlaying(true);
+                  startQualifiedPlayTimer();
+                }}
+                onPause={() => {
+                  setPlaying(false);
+                  stopQualifiedPlayTimer();
+                }}
                 onError={() => {
                   if (requestedPlay) {
                     setError("Video playback failed. Check the Storage bucket and video file.");
@@ -639,6 +703,7 @@ type FullscreenSlideProps = {
   hasPrevious: boolean;
   hasNext: boolean;
   onCacheUrl: (videoId: string, url: string) => void;
+  onQualifiedPlay: (videoId: string) => void;
   onCollapse: () => void;
   onPrevious: () => void;
   onNext: () => void;
@@ -655,6 +720,7 @@ function FullscreenVideoSlide({
   hasPrevious,
   hasNext,
   onCacheUrl,
+  onQualifiedPlay,
   onCollapse,
   onPrevious,
   onNext,
@@ -667,6 +733,8 @@ function FullscreenVideoSlide({
   const lastPointerTypeRef = useRef<string>("touch");
   const lastWakeMoveRef = useRef(0);
   const suppressNextClickRef = useRef(false);
+  const playTimerRef = useRef<number | null>(null);
+  const playQualifiedRef = useRef(false);
   const [src, setSrc] = useState(initialSrc ?? "");
   const [error, setError] = useState("");
   const [playing, setPlaying] = useState(false);
@@ -686,6 +754,21 @@ function FullscreenVideoSlide({
     setControlsVisible(true);
     setInteractionTick((tick) => tick + 1);
   }, []);
+
+  function startQualifiedPlayTimer() {
+    if (playQualifiedRef.current) return;
+    if (playTimerRef.current !== null) window.clearTimeout(playTimerRef.current);
+    playTimerRef.current = window.setTimeout(() => {
+      playTimerRef.current = null;
+      playQualifiedRef.current = true;
+      onQualifiedPlay(video.id);
+    }, 3000);
+  }
+
+  function stopQualifiedPlayTimer() {
+    if (playTimerRef.current !== null) window.clearTimeout(playTimerRef.current);
+    playTimerRef.current = null;
+  }
 
   useEffect(() => {
     let cancelled = false;
@@ -873,10 +956,12 @@ function FullscreenVideoSlide({
             onPlay={() => {
               setPlaying(true);
               revealControls();
+              startQualifiedPlayTimer();
             }}
             onPause={() => {
               setPlaying(false);
               setControlsVisible(true);
+              stopQualifiedPlayTimer();
             }}
             onError={() => {
               if (active) setError("Video playback failed. Check the Storage bucket and video file.");
@@ -1015,6 +1100,7 @@ type FullscreenFeedProps = {
   showVisibilityBadges?: boolean;
   getCachedUrl: (videoId: string) => string | undefined;
   onCacheUrl: (videoId: string, url: string) => void;
+  onQualifiedPlay: (videoId: string) => void;
   onActiveIndexChange: (index: number) => void;
   onCollapse: () => void;
 };
@@ -1028,6 +1114,7 @@ function FullscreenVideoFeed({
   showVisibilityBadges = false,
   getCachedUrl,
   onCacheUrl,
+  onQualifiedPlay,
   onActiveIndexChange,
   onCollapse,
 }: FullscreenFeedProps) {
@@ -1119,6 +1206,7 @@ function FullscreenVideoFeed({
               hasPrevious={index > 0}
               hasNext={index < videos.length - 1}
               onCacheUrl={onCacheUrl}
+              onQualifiedPlay={onQualifiedPlay}
               onCollapse={onCollapse}
               onPrevious={() => scrollToSlide(index - 1)}
               onNext={() => scrollToSlide(index + 1)}
@@ -1177,44 +1265,42 @@ export function FolderVideoFeed({
     : 0;
   const clampedActiveIndex = Math.min(Math.max(activeIndex, 0), Math.max(videos.length - 1, 0));
   const peekCount = Math.min(3, Math.max(0, videos.length - 1 - clampedActiveIndex));
-  const activeVideo = videos[clampedActiveIndex];
   const totalFolderViews = videos.reduce((sum, video) => {
     const count = viewCounts[video.id] ?? Number(video.view_count ?? 0);
     return sum + count;
   }, 0);
 
-  // Record a view once per browser session per public video when active (skip admin preview mode).
-  useEffect(() => {
-    if (!feedIsCurrent || showVisibilityBadges || !activeVideo) return;
-    const videoId = activeVideo.id;
+  const recordQualifiedView = useCallback((videoId: string) => {
+    if (!feedIsCurrent || showVisibilityBadges) return;
     if (trackedRef.current.has(videoId)) return;
-    try {
-      const key = `videoku_viewed_${videoId}`;
-      if (window.sessionStorage.getItem(key)) {
-        trackedRef.current.add(videoId);
-        return;
-      }
-      window.sessionStorage.setItem(key, "1");
-    } catch {
-      // sessionStorage may be unavailable in restricted contexts; fall back to in-memory set.
-    }
     trackedRef.current.add(videoId);
 
-    void fetch("/api/videos/view", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ videoId }),
-    })
-      .then((response) => (response.ok ? response.json() : null))
-      .then((payload: { tracked?: boolean; viewCount?: number } | null) => {
+    void (async () => {
+      try {
+        const localKey = `videoku_viewed_v1_${videoId}`;
+        if (window.localStorage.getItem(localKey) === "1") return;
+        const viewerKey = await getStableViewerKey();
+        const response = await fetch("/api/videos/view", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ videoId, viewerKey }),
+        });
+        const payload = response.ok
+          ? await response.json() as { tracked?: boolean; viewCount?: number }
+          : null;
         if (payload?.tracked && typeof payload.viewCount === "number") {
           setViewCounts((current) => ({ ...current, [videoId]: payload.viewCount! }));
+          try {
+            window.localStorage.setItem(localKey, "1");
+          } catch {
+            // The database unique index remains authoritative.
+          }
         }
-      })
-      .catch(() => {
+      } catch {
         // View tracking is non-critical and must never disrupt playback.
-      });
-  }, [activeVideo, feedIsCurrent, showVisibilityBadges]);
+      }
+    })();
+  }, [feedIsCurrent, showVisibilityBadges]);
 
   const getCachedUrl = useCallback((videoId: string) => urlCache[videoId], [urlCache]);
   const cacheUrl = useCallback((videoId: string, url: string) => {
@@ -1312,6 +1398,7 @@ export function FolderVideoFeed({
                 displayViewCount={viewCounts[video.id] ?? Number(video.view_count ?? 0)}
                 showVisibilityBadges={showVisibilityBadges}
                 onCacheUrl={cacheUrl}
+                onQualifiedPlay={recordQualifiedView}
                 hasPrevious={index > 0}
                 hasNext={index < videos.length - 1}
                 onBringToFront={() => navigateTo(index)}
@@ -1338,6 +1425,7 @@ export function FolderVideoFeed({
           showVisibilityBadges={showVisibilityBadges}
           getCachedUrl={getCachedUrl}
           onCacheUrl={cacheUrl}
+          onQualifiedPlay={recordQualifiedView}
           onActiveIndexChange={setActiveIndex}
           onCollapse={collapseCard}
         />

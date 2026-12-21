@@ -31,3 +31,11 @@ export function isMissingIncrementViewRpc(
   if (error.code === "42883" || error.code === "PGRST202") return true;
   return Boolean(error.message && /increment_video_view/i.test(error.message));
 }
+
+export function isMissingRecordViewRpc(
+  error: { code?: string; message?: string } | null | undefined,
+): boolean {
+  if (!error) return false;
+  if (error.code === "42883" || error.code === "PGRST202") return true;
+  return Boolean(error.message && /record_video_view/i.test(error.message));
+}
