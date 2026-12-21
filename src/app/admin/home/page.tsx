@@ -13,7 +13,7 @@ export default function AdminHomePage() {
               <ShieldCheck size={14} aria-hidden="true" />
               Admin Home · Semua koleksi
             </p>
-            <h1 className="page-title">Choose a folder</h1>
+            <h1 className="page-title">Pilih folder</h1>
             <p className="page-lead">
               Menampilkan semua folder (published &amp; draft) serta video private yang hanya terlihat oleh admin.
             </p>

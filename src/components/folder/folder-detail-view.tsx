@@ -70,9 +70,9 @@ export function FolderDetailView({
     return () => { cancelled = true; };
   }, [folderId, supabase]);
 
-  if (loading) return <section className="page-shell"><p className="eyebrow">Loading folder</p><div className="folder-grid"><div className="folder-skeleton" /></div></section>;
-  if (error) return <section className="page-shell"><p className="eyebrow">Folder</p><h1 className="page-title">Could not load folder</h1><div className="notice" role="alert">{error}</div><Link className="secondary-button" href="/">Back to folders</Link></section>;
-  if (!folder) return <section className="page-shell"><p className="eyebrow">Folder</p><h1 className="page-title">Folder not found</h1><p className="page-lead">This folder may have been removed or is not available to your account.</p><Link className="secondary-button" href="/">Back to folders</Link></section>;
+  if (loading) return <section className="page-shell"><p className="eyebrow">Memuat folder</p><div className="folder-grid"><div className="folder-skeleton" /></div></section>;
+  if (error) return <section className="page-shell"><p className="eyebrow">Folder</p><h1 className="page-title">Folder tidak dapat dimuat</h1><div className="notice" role="alert">{error}</div><Link className="secondary-button" href="/">Kembali ke folder</Link></section>;
+  if (!folder) return <section className="page-shell"><p className="eyebrow">Folder</p><h1 className="page-title">Folder tidak ditemukan</h1><p className="page-lead">Folder ini mungkin telah dihapus atau tidak tersedia untuk akun Anda.</p><Link className="secondary-button" href="/">Kembali ke folder</Link></section>;
 
   if (videos.length) {
     return (
@@ -87,11 +87,11 @@ export function FolderDetailView({
   }
   return (
     <section className="page-shell">
-      <Link href="/" className="text-link">← All folders</Link>
+      <Link href="/" className="text-link">← Semua folder</Link>
       <p className="eyebrow" style={{ marginTop: 28 }}>Collection</p>
       <h1 className="page-title">{folder.name}</h1>
       {folder.description && <p className="page-lead">{folder.description}</p>}
-      <div className="empty-state"><h3>No videos in this folder</h3><p>Videos assigned to this collection will appear here.</p></div>
+      <div className="empty-state"><h3>Belum ada video di folder ini</h3><p>Video yang ditambahkan ke koleksi ini akan muncul di sini.</p></div>
     </section>
   );
 }

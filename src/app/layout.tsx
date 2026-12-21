@@ -41,7 +41,7 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en" className={`${dmSans.variable} ${cormorant.variable}`}>
+    <html lang="id" className={`${dmSans.variable} ${cormorant.variable}`}>
       <body>
         <Suspense fallback={<header className="site-header" aria-hidden="true" />}>
           <Header />

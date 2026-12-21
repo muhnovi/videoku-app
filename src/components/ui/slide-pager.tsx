@@ -83,7 +83,7 @@ export function SlidePager({
           disabled={!hasNext}
           aria-label={`Slide ${itemLabel} berikutnya`}
         >
-          <span>Next</span>
+          <span>Berikutnya</span>
           <ChevronRight size={16} aria-hidden="true" />
         </button>
       </div>

@@ -47,20 +47,57 @@ function escapeLikePattern(value: string): string {
   return value.replace(/[\\%_]/g, "\\$&");
 }
 
-function computeRelevanceScore(title: string, description: string | null, queryLower: string): number {
-  const titleLower = title.toLowerCase();
-  if (titleLower === queryLower) return 100;
-  if (titleLower.startsWith(queryLower)) return 80;
-  const titleIndex = titleLower.indexOf(queryLower);
-  if (titleIndex !== -1) {
-    return 60 - Math.min(titleIndex, 19);
+function normalizeSearchText(value: string): string {
+  return value
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLocaleLowerCase("id-ID")
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim();
+}
+
+function extractPartNumber(title: string): number | null {
+  const explicitMatch = title.match(/\b(?:bagian|part|episode|eps|ep|bab|sesi|chapter|ch)\s*[-:.#]?\s*(\d+)\b/i);
+  if (explicitMatch) return Number(explicitMatch[1]);
+  const hashMatch = title.match(/(?:^|\s)#(\d+)\b/);
+  if (hashMatch) return Number(hashMatch[1]);
+  const leadingMatch = title.match(/^\s*(\d{1,3})\s*[.):\-–—]\s+/);
+  if (leadingMatch) return Number(leadingMatch[1]);
+  return null;
+}
+
+function extractQueryNumber(queryLower: string): { label: "bagian" | "episode"; number: number } | null {
+  const match = queryLower.match(/\b(bagian|episode)\s*(\d+)\b/i);
+  if (!match) return null;
+  return {
+    label: match[1].toLocaleLowerCase("id-ID") === "episode" ? "episode" : "bagian",
+    number: Number(match[2]),
+  };
+}
+
+function matchesSearchQuery(title: string, description: string | null, query: string): boolean {
+  const titleLower = normalizeSearchText(title);
+  const descLower = normalizeSearchText(description ?? "");
+  const queryLower = normalizeSearchText(query);
+  const combined = `${titleLower} ${descLower}`;
+  const words = queryLower.split(/\s+/).filter(Boolean);
+  if (words.length === 0) return false;
+
+  for (const word of words) {
+    const escaped = word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    if (!new RegExp(`(?:^|\\s)${escaped}(?=$|\\s)`, "i").test(combined)) return false;
   }
-  const descLower = (description ?? "").toLowerCase();
-  const descIndex = descLower.indexOf(queryLower);
-  if (descIndex !== -1) {
-    return 30 - Math.min(Math.floor(descIndex / 10), 10);
+
+  const exactNumber = extractQueryNumber(query);
+  if (exactNumber) {
+    const numberPattern =
+      exactNumber.label === "episode"
+        ? new RegExp(`\\bepisode\\s*[-:.#]?\\s*${exactNumber.number}\\b`, "i")
+        : new RegExp(`\\bbagian\\s*[-:.#]?\\s*${exactNumber.number}\\b`, "i");
+    return numberPattern.test(title);
   }
-  return 0;
+
+  return true;
 }
 
 export async function GET(request: NextRequest) {
@@ -135,7 +172,6 @@ export async function GET(request: NextRequest) {
       return jsonNoStore({ error: "Gagal mencari video." }, 500);
     }
 
-    const queryLower = query.toLowerCase();
     const deduped = new Map<string, SearchRow>();
 
     for (const row of [...(titleResult.data ?? []), ...(descResult.data ?? [])] as SearchRow[]) {
@@ -143,21 +179,23 @@ export async function GET(request: NextRequest) {
         if (row.visibility !== "public") continue;
         if (!row.folder_id || !folderMap.has(row.folder_id)) continue;
       }
-      // Verify literal substring match (guards against any escaping edge case).
-      const matchesTitle = row.title.toLowerCase().includes(queryLower);
-      const matchesDesc = (row.description ?? "").toLowerCase().includes(queryLower);
-      if (!matchesTitle && !matchesDesc) continue;
+      if (!matchesSearchQuery(row.title, row.description, query)) continue;
       if (!deduped.has(row.id)) {
         deduped.set(row.id, row);
       }
     }
 
     const ranked = Array.from(deduped.values()).sort((a, b) => {
-      const scoreDiff =
-        computeRelevanceScore(b.title, b.description, queryLower) -
-        computeRelevanceScore(a.title, a.description, queryLower);
-      if (scoreDiff !== 0) return scoreDiff;
-      return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
+      const folderA = a.folder_id ? folderMap.get(a.folder_id)?.name ?? "" : "";
+      const folderB = b.folder_id ? folderMap.get(b.folder_id)?.name ?? "" : "";
+      const folderDiff = folderA.localeCompare(folderB, "id", { numeric: true });
+      if (folderDiff !== 0) return folderDiff;
+      const partA = extractPartNumber(a.title);
+      const partB = extractPartNumber(b.title);
+      if (partA !== null && partB !== null && partA !== partB) return partA - partB;
+      if (partA !== null && partB === null) return -1;
+      if (partA === null && partB !== null) return 1;
+      return a.title.localeCompare(b.title, "id", { numeric: true, sensitivity: "base" });
     });
 
     const total = ranked.length;

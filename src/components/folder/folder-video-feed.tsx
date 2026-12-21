@@ -23,6 +23,7 @@ import {
 import { createBrowserClient } from "@/lib/supabase/client";
 import { resolveVideoThumbnailUrl } from "@/lib/thumbnail";
 import { formatExactViewCount, formatViewCount } from "@/lib/view-count";
+import { readVideoPosition, removeVideoPosition, saveVideoPosition } from "@/lib/video-position";
 import "./folder-video-feed.css";
 
 export type FolderVideo = {
@@ -44,7 +45,7 @@ function VideoVisibilityBadge({ visibility }: { visibility?: string | null }) {
       title={isPublic ? "Terlihat oleh semua pengguna" : "Hanya terlihat oleh admin"}
     >
       {isPublic ? <Globe size={10} aria-hidden="true" /> : <Lock size={10} aria-hidden="true" />}
-      <span>{isPublic ? "Public" : "Private"}</span>
+      <span>{isPublic ? "Publik" : "Privat"}</span>
     </span>
   );
 }
@@ -141,6 +142,7 @@ type WaveformControlsProps = {
   currentTime: number;
   totalTime: number;
   playing: boolean;
+  loading: boolean;
   muted: boolean;
   detailsOpen: boolean;
   fullscreen: boolean;
@@ -163,6 +165,7 @@ function WaveformControls({
   currentTime,
   totalTime,
   playing,
+  loading,
   muted,
   detailsOpen,
   fullscreen,
@@ -235,16 +238,16 @@ function WaveformControls({
           type="button"
           className="story-pill-main"
           onClick={onTogglePlayback}
-          aria-label={playing ? "Pause video" : "Play video"}
+          aria-label={loading ? "Memuat video" : playing ? "Jeda video" : "Putar video"}
         >
-          {playing ? <Pause size={15} fill="currentColor" /> : <Play size={15} fill="currentColor" />}
-          <span>{playing ? "Pause" : "Play"}</span>
+          {loading ? <span className="loading-dot" /> : playing ? <Pause size={15} fill="currentColor" /> : <Play size={15} fill="currentColor" />}
+          <span>{loading ? "Memuat…" : playing ? "Jeda" : "Putar"}</span>
         </button>
         <div className="story-side-controls">
-          <button type="button" onClick={onPrevious} disabled={!hasPrevious} aria-label="Previous video">
+          <button type="button" onClick={onPrevious} disabled={!hasPrevious} aria-label="Video sebelumnya">
             <ChevronUp size={18} />
           </button>
-          <button type="button" onClick={onNext} disabled={!hasNext} aria-label="Next video">
+          <button type="button" onClick={onNext} disabled={!hasNext} aria-label="Video berikutnya">
             <ChevronDown size={18} />
           </button>
           {fullscreen ? (
@@ -583,12 +586,23 @@ function DeckVideoCard({
                   if (element) {
                     const detected = toAspectRatioString(element.videoWidth, element.videoHeight);
                     if (detected) setMediaRatio(detected);
+                    const savedPosition = readVideoPosition(video.id);
+                    if (active && savedPosition > 0 && savedPosition < mediaDuration * 0.95) {
+                      element.currentTime = savedPosition;
+                      setCurrentTime(savedPosition);
+                    }
                     if (!poster && !requestedPlay && element.paused && mediaDuration > 0) {
                       element.currentTime = Math.min(0.6, mediaDuration * 0.1);
                     }
                   }
                 }}
-                onTimeUpdate={() => setCurrentTime(videoRef.current?.currentTime ?? 0)}
+                onTimeUpdate={() => {
+                  const element = videoRef.current;
+                  const seconds = element?.currentTime ?? 0;
+                  setCurrentTime(seconds);
+                  if (active && element) saveVideoPosition(video.id, seconds, element.duration || video.duration || 0);
+                }}
+                onEnded={() => removeVideoPosition(video.id)}
                 onPlay={() => {
                   setPlaying(true);
                   startQualifiedPlayTimer();
@@ -636,7 +650,7 @@ function DeckVideoCard({
           {loadingSource && (
             <div className="story-loading">
               <span className="loading-dot" />
-              <span>Loading…</span>
+              <span>Memuat…</span>
             </div>
           )}
           {error && <div className="story-error" role="alert">{error}</div>}
@@ -662,7 +676,7 @@ function DeckVideoCard({
               )}
             </p>
             <h2 title={video.title}>{video.title}</h2>
-            {video.description ? <p>{video.description}</p> : <p>No description provided for this video.</p>}
+            {video.description ? <p>{video.description}</p> : <p>Video ini belum memiliki deskripsi.</p>}
           </div>
 
           <WaveformControls
@@ -670,6 +684,7 @@ function DeckVideoCard({
             currentTime={currentTime}
             totalTime={totalTime}
             playing={playing}
+            loading={loadingSource}
             muted={false}
             detailsOpen={detailsOpen}
             fullscreen={false}
@@ -949,10 +964,23 @@ function FullscreenVideoSlide({
                 if (!appliedInitialTime.current && initialTime > 0 && initialTime < mediaDuration) {
                   appliedInitialTime.current = true;
                   element.currentTime = initialTime;
+                } else if (!appliedInitialTime.current && initialTime === 0) {
+                  appliedInitialTime.current = true;
+                  const savedPosition = readVideoPosition(video.id);
+                  if (savedPosition > 0 && savedPosition < mediaDuration * 0.95) {
+                    element.currentTime = savedPosition;
+                    setCurrentTime(savedPosition);
+                  }
                 }
               }
             }}
-            onTimeUpdate={() => setCurrentTime(videoRef.current?.currentTime ?? 0)}
+            onTimeUpdate={() => {
+              const element = videoRef.current;
+              const seconds = element?.currentTime ?? 0;
+              setCurrentTime(seconds);
+              if (active && element) saveVideoPosition(video.id, seconds, element.duration || video.duration || 0);
+            }}
+            onEnded={() => removeVideoPosition(video.id)}
             onPlay={() => {
               setPlaying(true);
               revealControls();
@@ -995,7 +1023,7 @@ function FullscreenVideoSlide({
             <span className="story-card-subtitle">
               {subtitle}
               {video.duration ? ` · ${formatTime(video.duration)}` : ""}
-              {showVisibilityBadges && video.visibility !== "public" ? " · Private" : ""}
+              {showVisibilityBadges && video.visibility !== "public" ? " · Privat" : ""}
             </span>
           </div>
         </div>
@@ -1014,16 +1042,16 @@ function FullscreenVideoSlide({
           type="button"
           className="story-play"
           onClick={() => void togglePlayback()}
-          aria-label="Play video"
+          aria-label="Putar video"
         >
           <Play size={22} fill="currentColor" />
-          <span>Play video</span>
+          <span>Putar video</span>
         </button>
       )}
       {active && !src && !error && (
         <div className="story-loading is-fullscreen">
           <span className="loading-dot" />
-          <span>Loading…</span>
+          <span>Memuat…</span>
         </div>
       )}
       {active && error && (
@@ -1045,7 +1073,7 @@ function FullscreenVideoSlide({
           )}
         </p>
         <h2 title={video.title}>{video.title}</h2>
-        {video.description ? <p>{video.description}</p> : <p>No description provided for this video.</p>}
+        {video.description ? <p>{video.description}</p> : <p>Video ini belum memiliki deskripsi.</p>}
       </div>
 
       <WaveformControls
@@ -1053,6 +1081,7 @@ function FullscreenVideoSlide({
         currentTime={currentTime}
         totalTime={totalTime}
         playing={playing}
+        loading={false}
         muted={muted}
         detailsOpen={detailsOpen}
         fullscreen
@@ -1224,7 +1253,7 @@ export function FolderVideoFeed({
   folderDescription,
   videos,
   backHref = "/",
-  backLabel = "All folders",
+  backLabel = "Semua folder",
   routePath,
   folderIsPublished,
   showVisibilityBadges = false,
@@ -1336,15 +1365,15 @@ export function FolderVideoFeed({
         <div className="feed-header-row">
           <div className="feed-total-badge" aria-label={`${videos.length} videos in this folder`}>
             <strong>{videos.length}</strong>
-            <span>{videos.length === 1 ? "Saved\nVideo" : "Saved\nVideos"}</span>
+            <span>{videos.length === 1 ? "Video\nTersimpan" : "Video\nTersimpan"}</span>
           </div>
           <div className="feed-header-copy">
             <p className="eyebrow">
-              {showVisibilityBadges ? "Mode Admin · Now watching" : "Now watching"}
+              {showVisibilityBadges ? "Mode Admin · Sedang ditonton" : "Sedang ditonton"}
               {folderIsPublished === false && (
                 <span className="story-folder-draft-pill">
                   <EyeOff size={10} aria-hidden="true" />
-                  Draft
+                  Draf
                 </span>
               )}
             </p>
@@ -1376,7 +1405,7 @@ export function FolderVideoFeed({
             onClick={() => navigateTo(0)}
           >
             <RotateCcw size={13} />
-            <span>Back to first video</span>
+            <span>Kembali ke video pertama</span>
           </button>
         )}
 

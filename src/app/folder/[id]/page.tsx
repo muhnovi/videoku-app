@@ -15,7 +15,7 @@ async function FolderContent({ params, searchParams }: FolderDetailProps) {
 
 export default function FolderDetailPage({ params, searchParams }: FolderDetailProps) {
   return (
-    <Suspense fallback={<section className="page-shell"><p className="eyebrow">Loading folder</p><h1 className="page-title">Collection</h1></section>}>
+    <Suspense fallback={<section className="page-shell"><p className="eyebrow">Memuat folder</p><h1 className="page-title">Koleksi</h1></section>}>
       <FolderContent params={params} searchParams={searchParams} />
     </Suspense>
   );

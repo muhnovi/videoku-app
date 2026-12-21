@@ -71,14 +71,21 @@ export function HeaderSearch({ authRole }: { authRole: "admin" | "user" | null }
     }
   }, [mobileOpen]);
 
-  // Close overlays when route changes (React adjusting-state-on-prop pattern).
-  const [prevPathname, setPrevPathname] = useState(pathname);
-  if (pathname !== prevPathname) {
-    setPrevPathname(pathname);
-    setDesktopOpen(false);
-    setMobileOpen(false);
-    setActiveIndex(-1);
-  }
+  useEffect(() => {
+    abortRef.current?.abort();
+    const frame = window.requestAnimationFrame(() => {
+      setQuery("");
+      setResults([]);
+      setTotal(0);
+      setSearchedQuery("");
+      setError("");
+      setLoading(false);
+      setActiveIndex(-1);
+      setDesktopOpen(false);
+      setMobileOpen(false);
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [pathname]);
 
   // Re-run search automatically if login role changes while a query is active.
   useEffect(() => {
@@ -213,9 +220,9 @@ export function HeaderSearch({ authRole }: { authRole: "admin" | "user" | null }
     if (event.key === "Enter" && activeIndex >= 0 && results[activeIndex]) {
       event.preventDefault();
       const target = results[activeIndex];
+      clearSearch(false);
       setDesktopOpen(false);
       setMobileOpen(false);
-      setActiveIndex(-1);
       router.push(target.href);
     }
   }
@@ -308,14 +315,19 @@ export function HeaderSearch({ authRole }: { authRole: "admin" | "user" | null }
                   className={`header-search-item${isHighlighted ? " is-active" : ""}`}
                   onMouseEnter={() => setActiveIndex(index)}
                   onClick={() => {
+                    clearSearch(false);
                     setDesktopOpen(false);
-                    if (isMobile) setMobileOpen(false);
-                    setActiveIndex(-1);
+                    setMobileOpen(false);
                   }}
                 >
                   <div className="header-search-thumb" aria-hidden="true">
                     {item.thumbnailUrl ? (
-                      <img src={item.thumbnailUrl} alt="" />
+                      <img
+                        src={item.thumbnailUrl}
+                        alt=""
+                        loading={index < 4 ? "eager" : "lazy"}
+                        fetchPriority={index < 4 ? "high" : "auto"}
+                      />
                     ) : (
                       <span>{item.title.trim().charAt(0).toUpperCase() || "V"}</span>
                     )}
@@ -328,13 +340,13 @@ export function HeaderSearch({ authRole }: { authRole: "admin" | "user" | null }
                       {item.visibility === "private" && (
                         <span className="status-pill private header-search-badge">
                           <Lock size={10} aria-hidden="true" />
-                          Private
+                          Privat
                         </span>
                       )}
                       {!item.folderIsPublished && (
                         <span className="status-pill draft header-search-badge">
                           <EyeOff size={10} aria-hidden="true" />
-                          Draft
+                          Draf
                         </span>
                       )}
                     </div>

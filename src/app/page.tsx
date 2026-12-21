@@ -12,8 +12,8 @@ export default function Home() {
             <span className="home-library-spark" aria-hidden="true" />
             Library Muhammad Noviyanto
           </p>
-          <h1 className="page-title">Choose a folder</h1>
-          <p className="page-lead">Open a collection to watch its videos.</p>
+            <h1 className="page-title">Pilih folder</h1>
+            <p className="page-lead">Buka koleksi untuk menonton videonya.</p>
         </div>
         <p className="home-ai-label">
           <span className="home-ai-orbit" aria-hidden="true" />

@@ -57,16 +57,16 @@ export function Header() {
   const isLoggedIn = authRole !== null;
   const brandHref = authRole === "admin" ? "/admin/home" : "/";
   const mobileItems = [
-    { href: authRole === "admin" ? "/admin/home" : "/", label: "Home", icon: Home },
+    { href: authRole === "admin" ? "/admin/home" : "/", label: "Beranda", icon: Home },
     ...(authRole === "admin"
       ? [
           { href: "/admin", label: "Admin", icon: LayoutDashboard },
-          { href: "/profile", label: "Profile", icon: UserRound },
+          { href: "/profile", label: "Profil", icon: UserRound },
         ]
       : authRole === "user"
         ? [
-          { href: "/saved", label: "Saved", icon: Bookmark },
-          { href: "/profile", label: "Profile", icon: UserRound },
+          { href: "/saved", label: "Tersimpan", icon: Bookmark },
+          { href: "/profile", label: "Profil", icon: UserRound },
         ]
         : []),
   ];
@@ -93,7 +93,7 @@ export function Header() {
     if (!supabase) return;
     const { error } = await supabase.auth.signOut();
     if (error) {
-      window.alert(`Could not sign out: ${error.message}`);
+      window.alert(`Tidak dapat keluar: ${error.message}`);
       return;
     }
     if (pathname.startsWith("/admin")) {
@@ -111,7 +111,7 @@ export function Header() {
             <Link href="/" className={isHrefActive("/") ? "is-active" : undefined}>Versi Publik</Link>
           </>
         ) : (
-          <Link href="/" className={isHrefActive("/") ? "is-active" : undefined}>Home</Link>
+          <Link href="/" className={isHrefActive("/") ? "is-active" : undefined}>Beranda</Link>
         )}
       </nav>
       <div className="header-actions">
@@ -120,8 +120,8 @@ export function Header() {
           ? <span className="auth-action-pending" aria-label="Checking account" />
           : isLoggedIn
             ? <>
-                <Link href={authRole === "admin" ? "/admin" : "/profile"} className="login-button">{authRole === "admin" ? "Admin dashboard" : "My profile"}</Link>
-                <button type="button" className="logout-button" onClick={signOut} aria-label="Sign out" title="Sign out"><LogOut size={18} /></button>
+                <Link href={authRole === "admin" ? "/admin" : "/profile"} className="login-button">{authRole === "admin" ? "Dasbor admin" : "Profil saya"}</Link>
+                <button type="button" className="logout-button" onClick={signOut} aria-label="Keluar" title="Keluar"><LogOut size={18} /></button>
               </>
             : null}
       </div>

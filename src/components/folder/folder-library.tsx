@@ -31,6 +31,14 @@ export function FolderLibrary() {
   const [slideDirection, setSlideDirection] = useState<"next" | "prev">("next");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
+  const [skeletonCount, setSkeletonCount] = useState(() => {
+    try {
+      const saved = Number(window.localStorage.getItem("videoku_public_folder_count") ?? "2");
+      return Number.isFinite(saved) && saved > 0 ? Math.min(saved, 3) : 2;
+    } catch {
+      return 2;
+    }
+  });
 
   useEffect(() => {
     let cancelled = false;
@@ -111,13 +119,16 @@ export function FolderLibrary() {
       if (cancelled) return;
       if (result.error) setError(result.error.message);
       else {
-        setFolders(
-          (result.data ?? []).map((row) => ({
-            ...row,
-            completion_status: normalizeCompletionStatus(row.completion_status),
-            view_count: Number(row.view_count ?? 0),
-          })) as Folder[],
-        );
+        const loaded = (result.data ?? []).map((row) => ({
+          ...row,
+          completion_status: normalizeCompletionStatus(row.completion_status),
+          view_count: Number(row.view_count ?? 0),
+        })) as Folder[];
+        setFolders(loaded);
+        setSkeletonCount(loaded.length);
+        try {
+          window.localStorage.setItem("videoku_public_folder_count", String(Math.min(loaded.length, 3)));
+        } catch {}
       }
       setLoading(false);
     }
@@ -127,15 +138,21 @@ export function FolderLibrary() {
   }, [supabase]);
 
   if (loading) {
-    return <div className="folder-grid" aria-label="Loading folders">{[1, 2, 3].map((item) => <div className="folder-skeleton" key={item} />)}</div>;
+    return (
+      <div className="folder-grid" aria-label="Memuat folder" aria-busy="true">
+        {Array.from({ length: skeletonCount }, (_, index) => (
+          <div className="folder-skeleton" key={index} />
+        ))}
+      </div>
+    );
   }
 
   if (error) {
-    return <div className="notice" role="alert"><strong>Could not load folders.</strong><p>{error}</p></div>;
+    return <div className="notice" role="alert"><strong>Folder tidak dapat dimuat.</strong><p>{error}</p></div>;
   }
 
   if (!folders.length) {
-    return <div className="empty-state"><h3>No folders yet</h3><p>Published folders will appear here when they are added.</p></div>;
+    return <div className="empty-state"><h3>Belum ada folder</h3><p>Folder yang dipublikasikan akan muncul di sini.</p></div>;
   }
 
   const totalPages = Math.max(1, Math.ceil(folders.length / FOLDERS_PER_SLIDE));
