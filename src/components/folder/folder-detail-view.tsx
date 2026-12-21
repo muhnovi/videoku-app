@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { createBrowserClient } from "@/lib/supabase/client";
 import { sortFolderVideos } from "@/lib/folder-sort";
+import { isMissingViewCountColumn } from "@/lib/view-count";
 import { FolderVideoFeed, type FolderVideo } from "@/components/folder/folder-video-feed";
 
 type Folder = { id: string; name: string; description: string | null; thumbnail_path: string | null };
@@ -32,10 +33,28 @@ export function FolderDetailView({
         return;
       }
 
-      const [folderResult, videosResult] = await Promise.all([
+      const [folderResult, initialVideosResult] = await Promise.all([
         supabase.from("public_folders").select("id,name,description,thumbnail_path").eq("id", folderId).maybeSingle(),
-        supabase.from("public_videos").select("id,title,description,thumbnail_path,duration,category,created_at").eq("folder_id", folderId).order("created_at", { ascending: true }).order("id", { ascending: true }).limit(50),
+        supabase.from("public_videos").select("id,title,description,thumbnail_path,duration,category,view_count,created_at").eq("folder_id", folderId).order("created_at", { ascending: true }).order("id", { ascending: true }).limit(50),
       ]);
+
+      let videosResult: { data: FolderVideoRow[] | null; error: { message: string } | null } = {
+        data: (initialVideosResult.data ?? []) as FolderVideoRow[],
+        error: initialVideosResult.error,
+      };
+      if (isMissingViewCountColumn(initialVideosResult.error)) {
+        const fallback = await supabase
+          .from("public_videos")
+          .select("id,title,description,thumbnail_path,duration,category,created_at")
+          .eq("folder_id", folderId)
+          .order("created_at", { ascending: true })
+          .order("id", { ascending: true })
+          .limit(50);
+        videosResult = {
+          data: (fallback.data ?? []).map((row) => ({ ...row, view_count: 0 })) as FolderVideoRow[],
+          error: fallback.error,
+        };
+      }
 
       if (cancelled) return;
       if (folderResult.error || videosResult.error) {

@@ -1,5 +1,6 @@
 import { hasSupabaseConfig } from "@/lib/supabase/client";
 import { FolderLibrary } from "@/components/folder/folder-library";
+import { CryptoDonationBanner } from "@/components/home/crypto-donation-banner";
 import { SetupNotice } from "@/components/layout/setup-notice";
 
 export default function Home() {
@@ -19,7 +20,14 @@ export default function Home() {
           Animasi dibuat oleh AI
         </p>
       </header>
-      {hasSupabaseConfig() ? <FolderLibrary /> : <SetupNotice />}
+      {hasSupabaseConfig() ? (
+        <>
+          <FolderLibrary />
+          <CryptoDonationBanner />
+        </>
+      ) : (
+        <SetupNotice />
+      )}
     </section>
   );
 }

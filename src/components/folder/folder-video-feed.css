@@ -44,6 +44,30 @@
   color: #161412;
 }
 
+.story-view-inline {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-variant-numeric: tabular-nums;
+  vertical-align: middle;
+}
+
+.story-view-inline svg {
+  display: inline;
+  vertical-align: -1.5px;
+}
+
+.feed-views-summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 8px 0 0;
+  color: #544e44;
+  font-size: 12.5px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
 .video-feed-page .feed-total-badge strong {
   font-family: var(--font-dm-sans), sans-serif;
   font-size: clamp(58px, 8vw, 82px);

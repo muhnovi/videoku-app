@@ -82,7 +82,8 @@ export function Header() {
       return (
         pathname === "/admin" ||
         pathname.startsWith("/admin/videos") ||
-        pathname.startsWith("/admin/folders")
+        pathname.startsWith("/admin/folders") ||
+        pathname.startsWith("/admin/donations")
       );
     }
     return pathname.startsWith(href);

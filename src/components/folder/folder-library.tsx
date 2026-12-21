@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
-import { CheckCircle2, Clock } from "lucide-react";
+import { CheckCircle2, Clock, Eye } from "lucide-react";
 import { createBrowserClient } from "@/lib/supabase/client";
 import {
   getCompletionStatusLabel,
@@ -10,6 +10,7 @@ import {
   normalizeCompletionStatus,
   type FolderCompletionStatus,
 } from "@/lib/folder-status";
+import { formatExactViewCount, formatViewCount, isMissingViewCountColumn } from "@/lib/view-count";
 import { SlidePager } from "@/components/ui/slide-pager";
 
 type Folder = {
@@ -18,9 +19,10 @@ type Folder = {
   description: string | null;
   thumbnail_path: string | null;
   completion_status: FolderCompletionStatus;
+  view_count: number;
 };
 
-const FOLDERS_PER_SLIDE = 5;
+const FOLDERS_PER_SLIDE = 3;
 
 export function FolderLibrary() {
   const supabase = useMemo(() => createBrowserClient(), []);
@@ -42,8 +44,49 @@ export function FolderLibrary() {
 
       const result = await supabase
         .from("public_folders")
-        .select("id,name,description,thumbnail_path,completion_status")
+        .select("id,name,description,thumbnail_path,completion_status,view_count")
         .order("created_at", { ascending: false });
+
+      if (isMissingViewCountColumn(result.error)) {
+        const noViewResult = await supabase
+          .from("public_folders")
+          .select("id,name,description,thumbnail_path,completion_status")
+          .order("created_at", { ascending: false });
+
+        if (isMissingCompletionStatusColumn(noViewResult.error)) {
+          const fallback = await supabase
+            .from("public_folders")
+            .select("id,name,description,thumbnail_path")
+            .order("created_at", { ascending: false });
+          if (cancelled) return;
+          if (fallback.error) setError(fallback.error.message);
+          else {
+            setFolders(
+              (fallback.data ?? []).map((row) => ({
+                ...row,
+                completion_status: "ongoing" as const,
+                view_count: 0,
+              })) as Folder[],
+            );
+          }
+          setLoading(false);
+          return;
+        }
+
+        if (cancelled) return;
+        if (noViewResult.error) setError(noViewResult.error.message);
+        else {
+          setFolders(
+            (noViewResult.data ?? []).map((row) => ({
+              ...row,
+              completion_status: normalizeCompletionStatus(row.completion_status),
+              view_count: 0,
+            })) as Folder[],
+          );
+        }
+        setLoading(false);
+        return;
+      }
 
       if (isMissingCompletionStatusColumn(result.error)) {
         const fallback = await supabase
@@ -57,6 +100,7 @@ export function FolderLibrary() {
             (fallback.data ?? []).map((row) => ({
               ...row,
               completion_status: "ongoing" as const,
+              view_count: 0,
             })) as Folder[],
           );
         }
@@ -71,6 +115,7 @@ export function FolderLibrary() {
           (result.data ?? []).map((row) => ({
             ...row,
             completion_status: normalizeCompletionStatus(row.completion_status),
+            view_count: Number(row.view_count ?? 0),
           })) as Folder[],
         );
       }
@@ -128,6 +173,14 @@ export function FolderLibrary() {
                       <Clock size={11} aria-hidden="true" />
                     )}
                     {getCompletionStatusLabel(folder.completion_status)}
+                  </span>
+                  <span
+                    className="folder-view-badge"
+                    title={formatExactViewCount(folder.view_count)}
+                    aria-label={formatExactViewCount(folder.view_count)}
+                  >
+                    <Eye size={12} aria-hidden="true" />
+                    {formatViewCount(folder.view_count)}
                   </span>
                 </div>
                 <h2>{folder.name}</h2>

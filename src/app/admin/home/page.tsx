@@ -25,6 +25,9 @@ export default function AdminHomePage() {
             <Link href="/admin/videos" className="video-admin-action">
               Kelola video
             </Link>
+            <Link href="/admin/donations" className="video-admin-action">
+              Donasi crypto
+            </Link>
             <Link href="/" className="video-admin-action">
               Lihat versi publik
             </Link>

@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 import { ArrowLeft, EyeOff } from "lucide-react";
 import { createBrowserClient } from "@/lib/supabase/client";
 import { sortFolderVideos } from "@/lib/folder-sort";
+import { isMissingViewCountColumn } from "@/lib/view-count";
 import { FolderVideoFeed, type FolderVideo } from "@/components/folder/folder-video-feed";
 
 type AdminFolder = {
@@ -43,7 +44,7 @@ export function AdminFolderDetailView({
         return;
       }
 
-      const [folderResult, videosResult] = await Promise.all([
+      const [folderResult, initialVideosResult] = await Promise.all([
         supabase
           .from("folders")
           .select("id,name,description,thumbnail_path,is_published")
@@ -51,11 +52,28 @@ export function AdminFolderDetailView({
           .maybeSingle(),
         supabase
           .from("videos")
-          .select("id,title,description,thumbnail_path,duration,category,visibility,created_at")
+          .select("id,title,description,thumbnail_path,duration,category,visibility,view_count,created_at")
           .eq("folder_id", folderId)
           .order("created_at", { ascending: true })
           .order("id", { ascending: true }),
       ]);
+
+      let videosResult: { data: AdminVideoRow[] | null; error: { message: string } | null } = {
+        data: (initialVideosResult.data ?? []) as AdminVideoRow[],
+        error: initialVideosResult.error,
+      };
+      if (isMissingViewCountColumn(initialVideosResult.error)) {
+        const fallback = await supabase
+          .from("videos")
+          .select("id,title,description,thumbnail_path,duration,category,visibility,created_at")
+          .eq("folder_id", folderId)
+          .order("created_at", { ascending: true })
+          .order("id", { ascending: true });
+        videosResult = {
+          data: (fallback.data ?? []).map((row) => ({ ...row, view_count: 0 })) as AdminVideoRow[],
+          error: fallback.error,
+        };
+      }
 
       if (cancelled) return;
       if (folderResult.error || videosResult.error) {

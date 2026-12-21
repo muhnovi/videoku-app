@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
-import { CheckCircle2, Clock, EyeOff, Globe, Lock } from "lucide-react";
+import { CheckCircle2, Clock, Eye, EyeOff, Globe, Lock } from "lucide-react";
 import { createBrowserClient } from "@/lib/supabase/client";
 import {
   getCompletionStatusLabel,
@@ -10,6 +10,7 @@ import {
   normalizeCompletionStatus,
   type FolderCompletionStatus,
 } from "@/lib/folder-status";
+import { formatExactViewCount, formatViewCount, isMissingViewCountColumn } from "@/lib/view-count";
 import { SlidePager } from "@/components/ui/slide-pager";
 
 type AdminFolder = {
@@ -25,17 +26,19 @@ type AdminFolder = {
 type VideoStatRow = {
   folder_id: string | null;
   visibility: string | null;
+  view_count?: number | null;
 };
 
 type FolderStats = {
   total: number;
   privateCount: number;
+  totalViews: number;
 };
 
 type FolderFilter = "all" | "published" | "draft";
 type CompletionFilter = "all" | FolderCompletionStatus;
 
-const FOLDERS_PER_SLIDE = 5;
+const FOLDERS_PER_SLIDE = 3;
 
 export function AdminFolderLibrary() {
   const supabase = useMemo(() => createBrowserClient(), []);
@@ -65,8 +68,22 @@ export function AdminFolderLibrary() {
           .order("created_at", { ascending: false }),
         supabase
           .from("videos")
-          .select("folder_id,visibility"),
+          .select("folder_id,visibility,view_count"),
       ]);
+
+      let resolvedVideosResult: { data: VideoStatRow[] | null; error: { message: string } | null } = {
+        data: (videosResult.data ?? []) as VideoStatRow[],
+        error: videosResult.error,
+      };
+      if (isMissingViewCountColumn(videosResult.error)) {
+        const fallbackVideos = await supabase
+          .from("videos")
+          .select("folder_id,visibility");
+        resolvedVideosResult = {
+          data: (fallbackVideos.data ?? []).map((row) => ({ ...row, view_count: 0 })) as VideoStatRow[],
+          error: fallbackVideos.error,
+        };
+      }
 
       let resolvedFoldersResult: { data: AdminFolder[] | null; error: { message: string } | null } = {
         data: (foldersResult.data ?? []).map((row) => ({
@@ -94,12 +111,13 @@ export function AdminFolderLibrary() {
         setError(resolvedFoldersResult.error.message);
       } else {
         setFolders(resolvedFoldersResult.data ?? []);
-        if (!videosResult.error && videosResult.data) {
+        if (!resolvedVideosResult.error && resolvedVideosResult.data) {
           const nextStats: Record<string, FolderStats> = {};
-          for (const row of videosResult.data as VideoStatRow[]) {
+          for (const row of resolvedVideosResult.data) {
             if (!row.folder_id) continue;
-            const current = nextStats[row.folder_id] ?? { total: 0, privateCount: 0 };
+            const current = nextStats[row.folder_id] ?? { total: 0, privateCount: 0, totalViews: 0 };
             current.total += 1;
+            current.totalViews += Number(row.view_count ?? 0);
             if (row.visibility !== "public") {
               current.privateCount += 1;
             }
@@ -307,7 +325,7 @@ export function AdminFolderLibrary() {
                   ? folder.thumbnail_path
                   : supabase?.storage.from("folders").getPublicUrl(folder.thumbnail_path).data.publicUrl
                 : null;
-              const stats = statsByFolder[folder.id] ?? { total: 0, privateCount: 0 };
+              const stats = statsByFolder[folder.id] ?? { total: 0, privateCount: 0, totalViews: 0 };
               const isComplete = folder.completion_status === "complete";
 
               return (
@@ -347,6 +365,14 @@ export function AdminFolderLibrary() {
                       </span>
                       <span className="folder-video-count">
                         {stats.total} video
+                      </span>
+                      <span
+                        className="folder-view-badge"
+                        title={formatExactViewCount(stats.totalViews)}
+                        aria-label={formatExactViewCount(stats.totalViews)}
+                      >
+                        <Eye size={12} aria-hidden="true" />
+                        {formatViewCount(stats.totalViews)}
                       </span>
                       {stats.privateCount > 0 && (
                         <span className="status-pill private admin-inline-pill">

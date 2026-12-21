@@ -7,6 +7,7 @@ import {
   ArrowLeft,
   ChevronDown,
   ChevronUp,
+  Eye,
   EyeOff,
   Globe,
   Info,
@@ -21,6 +22,7 @@ import {
 } from "lucide-react";
 import { createBrowserClient } from "@/lib/supabase/client";
 import { resolveVideoThumbnailUrl } from "@/lib/thumbnail";
+import { formatExactViewCount, formatViewCount } from "@/lib/view-count";
 import "./folder-video-feed.css";
 
 export type FolderVideo = {
@@ -31,6 +33,7 @@ export type FolderVideo = {
   duration: number | null;
   category: string | null;
   visibility?: string | null;
+  view_count?: number | null;
 };
 
 function VideoVisibilityBadge({ visibility }: { visibility?: string | null }) {
@@ -252,6 +255,7 @@ type DeckCardProps = {
   active: boolean;
   poster?: string;
   initialSrc?: string;
+  displayViewCount?: number;
   showVisibilityBadges?: boolean;
   onCacheUrl: (videoId: string, url: string) => void;
   onBringToFront: () => void;
@@ -270,6 +274,7 @@ function DeckVideoCard({
   active,
   poster,
   initialSrc,
+  displayViewCount,
   showVisibilityBadges = false,
   onCacheUrl,
   onBringToFront,
@@ -476,6 +481,16 @@ function DeckVideoCard({
             <span className="story-card-subtitle">
               {subtitle}
               {video.duration ? ` · ${formatTime(video.duration)}` : ""}
+              {typeof displayViewCount === "number" && (
+                <span
+                  className="story-view-inline"
+                  title={formatExactViewCount(displayViewCount)}
+                  aria-label={formatExactViewCount(displayViewCount)}
+                >
+                  {" · "}
+                  <Eye size={11} aria-hidden="true" /> {formatViewCount(displayViewCount)}
+                </span>
+              )}
             </span>
           </div>
         </div>
@@ -569,6 +584,12 @@ function DeckVideoCard({
           >
             <p className="eyebrow">
               {subtitle}{totalTime ? ` · ${formatTime(totalTime)}` : ""}
+              {typeof displayViewCount === "number" && (
+                <span className="story-view-inline" title={formatExactViewCount(displayViewCount)}>
+                  {" · "}
+                  <Eye size={11} aria-hidden="true" /> {formatExactViewCount(displayViewCount)}
+                </span>
+              )}
               {showVisibilityBadges && (
                 <>
                   {" "}
@@ -1140,6 +1161,8 @@ export function FolderVideoFeed({
     return foundIndex >= 0 ? foundIndex : 0;
   }, [initialVideoId, videos]);
   const [urlCache, setUrlCache] = useState<Record<string, string>>({});
+  const [viewCounts, setViewCounts] = useState<Record<string, number>>({});
+  const trackedRef = useRef<Set<string>>(new Set());
   const [activeIndex, setActiveIndex] = useState(resolvedInitialIndex);
   const [prevInitialVideoId, setPrevInitialVideoId] = useState<string | null>(initialVideoId);
   if (initialVideoId !== prevInitialVideoId) {
@@ -1154,6 +1177,44 @@ export function FolderVideoFeed({
     : 0;
   const clampedActiveIndex = Math.min(Math.max(activeIndex, 0), Math.max(videos.length - 1, 0));
   const peekCount = Math.min(3, Math.max(0, videos.length - 1 - clampedActiveIndex));
+  const activeVideo = videos[clampedActiveIndex];
+  const totalFolderViews = videos.reduce((sum, video) => {
+    const count = viewCounts[video.id] ?? Number(video.view_count ?? 0);
+    return sum + count;
+  }, 0);
+
+  // Record a view once per browser session per public video when active (skip admin preview mode).
+  useEffect(() => {
+    if (!feedIsCurrent || showVisibilityBadges || !activeVideo) return;
+    const videoId = activeVideo.id;
+    if (trackedRef.current.has(videoId)) return;
+    try {
+      const key = `videoku_viewed_${videoId}`;
+      if (window.sessionStorage.getItem(key)) {
+        trackedRef.current.add(videoId);
+        return;
+      }
+      window.sessionStorage.setItem(key, "1");
+    } catch {
+      // sessionStorage may be unavailable in restricted contexts; fall back to in-memory set.
+    }
+    trackedRef.current.add(videoId);
+
+    void fetch("/api/videos/view", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ videoId }),
+    })
+      .then((response) => (response.ok ? response.json() : null))
+      .then((payload: { tracked?: boolean; viewCount?: number } | null) => {
+        if (payload?.tracked && typeof payload.viewCount === "number") {
+          setViewCounts((current) => ({ ...current, [videoId]: payload.viewCount! }));
+        }
+      })
+      .catch(() => {
+        // View tracking is non-critical and must never disrupt playback.
+      });
+  }, [activeVideo, feedIsCurrent, showVisibilityBadges]);
 
   const getCachedUrl = useCallback((videoId: string) => urlCache[videoId], [urlCache]);
   const cacheUrl = useCallback((videoId: string, url: string) => {
@@ -1203,6 +1264,10 @@ export function FolderVideoFeed({
             </p>
             <h1>{folderName}</h1>
             {folderDescription && <p className="page-lead">{folderDescription}</p>}
+            <p className="feed-views-summary" title={formatExactViewCount(totalFolderViews)}>
+              <Eye size={13} aria-hidden="true" />
+              {formatExactViewCount(totalFolderViews)}
+            </p>
             {privateCount > 0 && (
               <p className="feed-private-note">
                 <Lock size={11} aria-hidden="true" />
@@ -1244,6 +1309,7 @@ export function FolderVideoFeed({
                 active={active}
                 poster={poster}
                 initialSrc={getCachedUrl(video.id)}
+                displayViewCount={viewCounts[video.id] ?? Number(video.view_count ?? 0)}
                 showVisibilityBadges={showVisibilityBadges}
                 onCacheUrl={cacheUrl}
                 hasPrevious={index > 0}

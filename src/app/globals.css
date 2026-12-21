@@ -433,6 +433,261 @@ button, input { font: inherit; }
   .slide-pager-controls { justify-content: center; }
 }
 
+/* Four-card admin dashboard grid */
+.admin-links-four { grid-template-columns: repeat(4, minmax(0, 1fr)); max-width: 1184px; }
+@media (max-width: 1080px) {
+  .admin-links-four { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 520px) {
+  .admin-links-four { grid-template-columns: 1fr; }
+}
+
+/* Eye view count badge on folder cards */
+.folder-view-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border: 1px solid rgba(18,17,15,.12);
+  border-radius: 999px;
+  padding: 3px 9px;
+  background: rgba(255,255,255,.78);
+  color: #464139;
+  font-size: 11px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Admin donation wallet manager */
+.wallet-preset-row { display: flex; flex-wrap: wrap; gap: 6px; }
+.admin-wallet-info { display: grid; gap: 4px; min-width: 0; }
+.admin-wallet-heading { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.admin-wallet-heading h3 { margin: 0; }
+.wallet-net-pill { border-color: rgba(18,17,15,.18); background: rgba(18,17,15,.06); color: #2b2722; }
+.admin-wallet-address { margin: 0; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; color: #3d3830; overflow-wrap: anywhere; }
+.admin-wallet-note { margin: 0; color: var(--muted); font-size: 12px; }
+
+/* Animated crypto donation showcase on public Home */
+.crypto-donate-section {
+  position: relative;
+  width: min(100%, 900px);
+  margin: 32px auto 0;
+  border-radius: 24px;
+  padding: 1.5px;
+  overflow: hidden;
+  box-shadow: 0 20px 52px rgba(18,17,15,.16);
+}
+.crypto-donate-border-glow {
+  position: absolute;
+  inset: -60%;
+  background: conic-gradient(
+    from 0deg,
+    rgba(245, 200, 108, 0.08) 0deg,
+    rgba(245, 200, 108, 0.65) 60deg,
+    rgba(88, 214, 158, 0.55) 140deg,
+    rgba(255, 255, 255, 0.08) 210deg,
+    rgba(245, 200, 108, 0.08) 360deg
+  );
+  animation: crypto-border-spin 9s linear infinite;
+  pointer-events: none;
+}
+.crypto-donate-card {
+  position: relative;
+  z-index: 1;
+  overflow: hidden;
+  border-radius: 22.5px;
+  padding: 24px;
+  background: linear-gradient(145deg, #171512 0%, #100f0d 55%, #161816 100%);
+  color: #f6f2ea;
+}
+.crypto-donate-orb {
+  position: absolute;
+  border-radius: 50%;
+  filter: blur(56px);
+  pointer-events: none;
+  opacity: .55;
+}
+.crypto-donate-orb-gold {
+  width: 280px;
+  height: 280px;
+  top: -110px;
+  right: -60px;
+  background: rgba(235, 179, 82, 0.34);
+  animation: crypto-orb-drift-a 11s ease-in-out infinite alternate;
+}
+.crypto-donate-orb-emerald {
+  width: 240px;
+  height: 240px;
+  bottom: -100px;
+  left: -40px;
+  background: rgba(52, 199, 134, 0.22);
+  animation: crypto-orb-drift-b 13s ease-in-out infinite alternate;
+}
+.crypto-donate-content { position: relative; z-index: 2; display: grid; gap: 16px; }
+.crypto-donate-header { display: block; }
+.crypto-donate-heading-copy { max-width: 640px; }
+.crypto-donate-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0 0 10px;
+  padding: 5px 11px;
+  border: 1px solid rgba(245, 200, 108, 0.28);
+  border-radius: 999px;
+  background: rgba(245, 200, 108, 0.1);
+  color: #f5ce7a;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+}
+.crypto-donate-header h2 {
+  margin: 0;
+  font: 600 clamp(26px, 3vw, 34px)/1.05 var(--font-cormorant), serif;
+  color: #fffaf0;
+}
+.crypto-donate-lead {
+  margin: 8px 0 0;
+  color: rgba(246, 242, 234, 0.72);
+  font-size: 13px;
+  line-height: 1.55;
+}
+.crypto-donate-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.crypto-donate-tab {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  border: 1px solid rgba(255,255,255,.14);
+  border-radius: 999px;
+  padding: 0 13px;
+  background: rgba(255,255,255,.05);
+  color: rgba(246, 242, 234, 0.8);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  overflow: hidden;
+  transition: border-color 180ms ease, color 180ms ease;
+}
+.crypto-donate-tab:hover { border-color: rgba(245, 200, 108, 0.45); color: #fff; }
+.crypto-donate-tab:focus-visible { outline: 2px solid #f5ce7a; outline-offset: 2px; }
+.crypto-donate-tab.is-active { border-color: rgba(245, 200, 108, 0.7); color: #161411; }
+.crypto-donate-tab-pill {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  border-radius: inherit;
+  background: linear-gradient(135deg, #f6d58b 0%, #eab95c 100%);
+}
+.crypto-donate-tab-label, .crypto-donate-tab-net { position: relative; z-index: 1; }
+.crypto-donate-tab-net {
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(255,255,255,.12);
+  font-size: 10.5px;
+  font-weight: 700;
+}
+.crypto-donate-tab.is-active .crypto-donate-tab-net {
+  background: rgba(18,17,15,.14);
+  color: #161411;
+}
+.crypto-donate-panel {
+  border: 1px solid rgba(255,255,255,.11);
+  border-radius: 16px;
+  padding: 15px 16px;
+  background: rgba(255,255,255,.045);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  display: grid;
+  gap: 10px;
+}
+.crypto-donate-panel-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.crypto-donate-asset { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.crypto-donate-asset strong { font-size: 16px; color: #fffaf0; }
+.crypto-donate-network-tag {
+  padding: 3px 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(88, 214, 158, 0.32);
+  background: rgba(88, 214, 158, 0.12);
+  color: #82e6b9;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: .04em;
+}
+.crypto-donate-copy-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 34px;
+  min-width: 76px;
+  border: 1px solid rgba(245, 200, 108, 0.45);
+  border-radius: 999px;
+  padding: 0 10px;
+  background: rgba(245, 200, 108, 0.14);
+  color: #fae0a2;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 180ms ease, border-color 180ms ease, color 180ms ease, box-shadow 180ms ease;
+}
+.crypto-donate-copy-btn:hover { background: rgba(245, 200, 108, 0.24); color: #fff; }
+.crypto-donate-copy-btn:focus-visible { outline: 2px solid #f5ce7a; outline-offset: 2px; }
+.crypto-donate-copy-btn.is-copied {
+  border-color: rgba(88, 214, 158, 0.72);
+  background: rgba(52, 199, 134, 0.24);
+  color: #a7f3cf;
+  box-shadow: 0 0 24px rgba(52, 199, 134, 0.28);
+}
+.crypto-donate-copy-inner { display: inline-flex; align-items: center; gap: 7px; }
+.crypto-donate-address-box {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border: 1px solid rgba(255,255,255,.1);
+  border-radius: 14px;
+  padding: 11px 13px;
+  background: rgba(0, 0, 0, 0.34);
+}
+.crypto-donate-address {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: block;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: #fffdf8;
+  overflow-wrap: anywhere;
+  word-break: break-all;
+  user-select: all;
+}
+.crypto-donate-note { margin: 0; color: rgba(246, 242, 234, 0.66); font-size: 12.5px; line-height: 1.5; }
+.crypto-donate-error { margin: 0; color: #fca5a5; font-size: 12.5px; }
+
+@keyframes crypto-border-spin { to { transform: rotate(360deg); } }
+@keyframes crypto-orb-drift-a {
+  from { transform: translate(0, 0) scale(1); }
+  to { transform: translate(-34px, 28px) scale(1.12); }
+}
+@keyframes crypto-orb-drift-b {
+  from { transform: translate(0, 0) scale(1); }
+  to { transform: translate(32px, -24px) scale(1.1); }
+}
+@media (max-width: 520px) {
+  .crypto-donate-card { padding: 18px 15px; }
+  .crypto-donate-panel { padding: 13px 12px; }
+  .crypto-donate-address { font-size: 12.5px; }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .mobile-nav-indicator, .mobile-nav a, .mobile-nav a svg, .mobile-nav a span, .admin-modal-backdrop, .admin-modal, .home-library-spark, .home-ai-label, .home-ai-orbit::before, .slide-stage, .slide-pager-btn, .slide-pager-dot, .admin-filter-tab, .admin-filter-tab-count, .admin-status-option, .header-search-field, .header-search-panel, .header-search-mobile-backdrop, .header-search-mobile-overlay, .header-search-item, .header-search-trigger, .header-search-clear-btn, .header-search-clear-link { transition: none; animation: none; }
+  .mobile-nav-indicator, .mobile-nav a, .mobile-nav a svg, .mobile-nav a span, .admin-modal-backdrop, .admin-modal, .home-library-spark, .home-ai-label, .home-ai-orbit::before, .slide-stage, .slide-pager-btn, .slide-pager-dot, .admin-filter-tab, .admin-filter-tab-count, .admin-status-option, .header-search-field, .header-search-panel, .header-search-mobile-backdrop, .header-search-mobile-overlay, .header-search-item, .header-search-trigger, .header-search-clear-btn, .header-search-clear-link, .crypto-donate-border-glow, .crypto-donate-orb, .crypto-donate-tab, .crypto-donate-copy-btn { transition: none; animation: none; }
 }
