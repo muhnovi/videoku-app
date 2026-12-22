@@ -389,6 +389,27 @@ function DeckVideoCard({
   }, [active, requestedPlay, src]);
 
   useEffect(() => {
+    if (!active) return;
+    const saveBeforeLeaving = () => {
+      const element = videoRef.current;
+      if (element) {
+        saveVideoPosition(video.id, element.currentTime, element.duration || video.duration || 0);
+      }
+    };
+    window.addEventListener("pagehide", saveBeforeLeaving);
+    window.addEventListener("beforeunload", saveBeforeLeaving);
+    const saveWhenHidden = () => {
+      if (document.visibilityState === "hidden") saveBeforeLeaving();
+    };
+    document.addEventListener("visibilitychange", saveWhenHidden);
+    return () => {
+      window.removeEventListener("pagehide", saveBeforeLeaving);
+      window.removeEventListener("beforeunload", saveBeforeLeaving);
+      document.removeEventListener("visibilitychange", saveWhenHidden);
+    };
+  }, [active, video.id, video.duration]);
+
+  useEffect(() => {
     if (active) return;
     if (playTimerRef.current !== null) window.clearTimeout(playTimerRef.current);
     playTimerRef.current = null;
@@ -593,7 +614,7 @@ function DeckVideoCard({
                       element.currentTime = savedPosition;
                       setCurrentTime(savedPosition);
                     }
-                    if (!poster && !requestedPlay && element.paused && mediaDuration > 0) {
+                    if (!poster && !requestedPlay && savedPosition === 0 && element.paused && mediaDuration > 0) {
                       element.currentTime = Math.min(0.6, mediaDuration * 0.1);
                     }
                   }
@@ -612,6 +633,10 @@ function DeckVideoCard({
                 onPause={() => {
                   setPlaying(false);
                   stopQualifiedPlayTimer();
+                  const element = videoRef.current;
+                  if (active && element) {
+                    saveVideoPosition(video.id, element.currentTime, element.duration || video.duration || 0);
+                  }
                 }}
                 onError={() => {
                   if (requestedPlay) {
@@ -641,7 +666,7 @@ function DeckVideoCard({
               type="button"
               className="story-expand-hit"
               onClick={handleExpand}
-              aria-label={`Expand ${video.title} fullscreen`}
+              aria-label={`Perbesar ${video.title} ke layar penuh`}
             >
               <span className="story-hover-play" aria-hidden="true">
                 <Maximize2 size={18} />
@@ -694,7 +719,10 @@ function DeckVideoCard({
             hasNext={hasNext}
             onSeek={(time) => {
               setCurrentTime(time);
-              if (videoRef.current) videoRef.current.currentTime = time;
+              if (videoRef.current) {
+                videoRef.current.currentTime = time;
+                saveVideoPosition(video.id, time, videoRef.current.duration || video.duration || 0);
+              }
             }}
             onTogglePlayback={() => void togglePlayback()}
             onPrevious={() => handleStep("prev")}
@@ -827,6 +855,27 @@ function FullscreenVideoSlide({
     element.pause();
     return undefined;
   }, [active, src]);
+
+  useEffect(() => {
+    if (!active) return;
+    const saveBeforeLeaving = () => {
+      const element = videoRef.current;
+      if (element) {
+        saveVideoPosition(video.id, element.currentTime, element.duration || video.duration || 0);
+      }
+    };
+    window.addEventListener("pagehide", saveBeforeLeaving);
+    window.addEventListener("beforeunload", saveBeforeLeaving);
+    const saveWhenHidden = () => {
+      if (document.visibilityState === "hidden") saveBeforeLeaving();
+    };
+    document.addEventListener("visibilitychange", saveWhenHidden);
+    return () => {
+      window.removeEventListener("pagehide", saveBeforeLeaving);
+      window.removeEventListener("beforeunload", saveBeforeLeaving);
+      document.removeEventListener("visibilitychange", saveWhenHidden);
+    };
+  }, [active, video.id, video.duration]);
 
   useEffect(() => {
     if (!autoHideEligible || !controlsVisible) return undefined;
@@ -994,6 +1043,10 @@ function FullscreenVideoSlide({
               setPlaying(false);
               setControlsVisible(true);
               stopQualifiedPlayTimer();
+              const element = videoRef.current;
+              if (active && element) {
+                saveVideoPosition(video.id, element.currentTime, element.duration || video.duration || 0);
+              }
             }}
             onError={() => {
               if (active) setError("Video playback failed. Check the Storage bucket and video file.");
@@ -1093,7 +1146,10 @@ function FullscreenVideoSlide({
         hasNext={hasNext}
         onSeek={(time) => {
           setCurrentTime(time);
-          if (videoRef.current) videoRef.current.currentTime = time;
+          if (videoRef.current) {
+            videoRef.current.currentTime = time;
+            saveVideoPosition(video.id, time, videoRef.current.duration || video.duration || 0);
+          }
         }}
         onScrubStart={() => {
           setIsScrubbing(true);
@@ -1391,11 +1447,23 @@ export function FolderVideoFeed({
             {privateCount > 0 && (
               <p className="feed-private-note">
                 <Lock size={11} aria-hidden="true" />
-                {privateCount} privat · hanya terlihat admin
+                {privateCount} privat {"·"} hanya terlihat admin
               </p>
             )}
           </div>
         </div>
+        {/* <div className="feed-header-meta">
+          <p className="feed-views-summary" title={formatExactViewCount(totalFolderViews)}>
+            <Eye size={13} aria-hidden="true" />
+            {formatExactViewCount(totalFolderViews)}
+          </p>
+          {privateCount > 0 && (
+            <p className="feed-private-note">
+              <Lock size={11} aria-hidden="true" />
+              {privateCount} privat Â· hanya terlihat admin
+            </p>
+          )}
+        </div> */}
       </aside>
 
       <div

@@ -13,15 +13,15 @@ export function readVideoPosition(videoId: string): number {
     const raw = window.localStorage.getItem(storageKey(videoId));
     if (!raw) return 0;
     const value = JSON.parse(raw) as StoredVideoPosition;
-    return Number.isFinite(value.seconds) && value.seconds >= 5 ? value.seconds : 0;
+    return Number.isFinite(value.seconds) && value.seconds > 0 ? value.seconds : 0;
   } catch {
     return 0;
   }
 }
 
 export function saveVideoPosition(videoId: string, seconds: number, duration: number): void {
-  if (!Number.isFinite(seconds) || !Number.isFinite(duration)) return;
-  if (seconds < 5 || seconds >= duration * 0.95) {
+  if (!Number.isFinite(seconds) || seconds <= 0) return;
+  if (Number.isFinite(duration) && duration > 0 && seconds >= duration * 0.95) {
     removeVideoPosition(videoId);
     return;
   }

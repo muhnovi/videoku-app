@@ -98,12 +98,10 @@
 .video-feed-page .feed-info-panel h1 {
   margin: 0;
   font-size: clamp(28px, 4vw, 38px);
-  line-height: 0.98;
+  line-height: 1.12;
   letter-spacing: -0.03em;
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  overflow: hidden;
+  overflow-wrap: anywhere;
+  word-break: normal;
 }
 
 .video-feed-page .feed-info-panel .page-lead {
@@ -111,6 +109,9 @@
   margin: 6px 0 0 auto;
   font-size: 12px;
   line-height: 1.45;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  word-break: normal;
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;

@@ -82,7 +82,7 @@ export function CryptoDonationBanner() {
                 </p>
                 <h2 id="crypto-donate-title">Dukung karya video ini</h2>
                 <p className="crypto-donate-lead">
-                  Apabila konten animasi di sini bermanfaat, kamu bisa mengirim dukungan melalui wallet crypto di bawah.
+                  Apabila konten animasi di sini bermanfaat, kamu bisa mengirim dukungan melalui dompet kripto di bawah.
                 </p>
               </div>
             </div>
@@ -91,7 +91,7 @@ export function CryptoDonationBanner() {
               <div
                 className="crypto-donate-tabs"
                 role="tablist"
-                aria-label="Pilih jaringan wallet donasi"
+                aria-label="Pilih jaringan dompet donasi"
               >
                 {wallets.map((wallet) => {
                   const selected = wallet.id === activeWallet.id;
